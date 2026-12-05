@@ -1,0 +1,16 @@
+[
+  {
+    "modid": "${modid}",
+    "name": "PvP Client",
+    "description": "Toggle sprint et anciennes animations PvP 1.7 pour Minecraft 1.8.9. Compatible OptiFine (a installer separement).",
+    "version": "${version}",
+    "mcversion": "${mcversion}",
+    "url": "",
+    "updateUrl": "",
+    "authorList": ["Calliste"],
+    "credits": "Base du projet : Forge1.8.9Template (Unlicense)",
+    "logoFile": "",
+    "screenshots": [],
+    "dependencies": []
+  }
+]
