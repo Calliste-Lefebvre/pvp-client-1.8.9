@@ -52,20 +52,17 @@ public abstract class MixinItemRenderer {
             return swingProgress;
         }
         EnumAction action = stack.getItemUseAction();
+        // Pas de "switch" sur un enum dans un mixin : Java cree une classe cachee
+        // ($SwitchMap) qui n'existe pas dans ItemRenderer et le jeu crashe.
         boolean enabled;
-        switch (action) {
-            case BLOCK:
-                enabled = PvPConfig.oldBlockhit;
-                break;
-            case EAT:
-            case DRINK:
-                enabled = PvPConfig.oldEatDrink;
-                break;
-            case BOW:
-                enabled = PvPConfig.oldBow;
-                break;
-            default:
-                enabled = false;
+        if (action == EnumAction.BLOCK) {
+            enabled = PvPConfig.oldBlockhit;
+        } else if (action == EnumAction.EAT || action == EnumAction.DRINK) {
+            enabled = PvPConfig.oldEatDrink;
+        } else if (action == EnumAction.BOW) {
+            enabled = PvPConfig.oldBow;
+        } else {
+            enabled = false;
         }
         return enabled ? player.getSwingProgress(this.pvpclient$partialTicks) : swingProgress;
     }
