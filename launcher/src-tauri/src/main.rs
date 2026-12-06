@@ -523,9 +523,11 @@ async fn do_launch(app: &AppHandle, id: &str) -> anyhow::Result<()> {
     }
     prepare_mods(&inst, &game_dir, &progress).await?;
     let ram = if inst.ram > 0 { inst.ram } else { settings.max_ram };
+    // taille reelle de l'ecran en pixels : Java 8 (javaw) est "DPI aware", une taille mise a l'echelle
+    // (125 %, 150 %...) donnait une fenetre plus petite que l'ecran
     let screen = app.get_webview_window("main").and_then(|w| w.current_monitor().ok().flatten()).map(|m| {
-        let sz = m.size().to_logical::<f64>(m.scale_factor());
-        (sz.width.round() as u32, sz.height.round() as u32)
+        let sz = m.size();
+        (sz.width, sz.height)
     });
     let prepared = game::prepare(
         game::LaunchOptions { version_id: &version_id, game_dir, account: &account, settings: &settings, ram, extra_jvm: &inst.jvm_args, screen },
