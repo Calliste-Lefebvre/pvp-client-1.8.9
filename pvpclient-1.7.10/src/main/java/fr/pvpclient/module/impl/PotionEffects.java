@@ -73,7 +73,7 @@ public class PotionEffects extends HudModule {
     }
 
     private int cellWidth(PotionEffect e) {
-        int w = Math.max(FR.getStringWidth(name(e)), FR.getStringWidth(Potion.getDurationString(e)));
+        int w = Math.max(mc.fontRenderer.getStringWidth(name(e)), mc.fontRenderer.getStringWidth(Potion.getDurationString(e)));
         return w + textX() + 2;
     }
 
