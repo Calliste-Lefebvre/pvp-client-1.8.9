@@ -75,7 +75,8 @@ public final class ModuleManager {
         register(LOW_FIRE);
     }
 
-    private ModuleManager() {
+    /** Instance utilisee seulement pour recevoir les evenements de Forge. */
+    public ModuleManager() {
     }
 
     private static void register(Module module) {
