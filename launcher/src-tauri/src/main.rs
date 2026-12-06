@@ -461,6 +461,23 @@ async fn selftest(dir: &str) -> anyhow::Result<String> {
                 }
             }
             let out = std::process::Command::new(&p.java).arg("-version").output()?;
+            if loader == "pvp" {
+                // demarre vraiment le jeu ~60 s pour voir Forge charger le mod (pas d'ecran sur le serveur de test)
+                install_pvp_mod(&p.game_dir)?;
+                let log = p.game_dir.join("selftest-game.log");
+                let f = std::fs::File::create(&log)?;
+                let mut child = std::process::Command::new(&p.java).args(&p.args).current_dir(&p.game_dir).stdout(f.try_clone()?).stderr(f).spawn()?;
+                for _ in 0..90 {
+                    if child.try_wait()?.is_some() {
+                        break;
+                    }
+                    std::thread::sleep(std::time::Duration::from_secs(1));
+                }
+                let _ = child.kill();
+                let text = std::fs::read_to_string(&log).unwrap_or_default();
+                let interesting: Vec<&str> = text.lines().filter(|l| l.contains("pvpclient") || l.contains("Mixin") || l.contains("Forge Mod Loader") || l.contains("Exception") || l.contains("LWJGL")).take(40).collect();
+                report.push_str(&format!("--- jeu PvP (extrait) ---\n{}\n", interesting.join("\n")));
+            }
             Ok(format!("{vid} | java ok: {} | {} args\n    {}", out.status.success(), p.args.len(), p.args.join(" ").replace("0000000000000000", "")))
         }
         .await;

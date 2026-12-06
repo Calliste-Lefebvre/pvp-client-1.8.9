@@ -117,7 +117,9 @@ async fn fetch_one(job: &Job) -> Result<()> {
                     if let Some(p) = job.path.parent() {
                         tokio::fs::create_dir_all(p).await?;
                     }
-                    let tmp = job.path.with_extension("part");
+                    let mut tmp = job.path.clone().into_os_string();
+                    tmp.push(".part");
+                    let tmp = PathBuf::from(tmp);
                     tokio::fs::write(&tmp, &data).await?;
                     tokio::fs::rename(&tmp, &job.path).await?;
                     #[cfg(unix)]
