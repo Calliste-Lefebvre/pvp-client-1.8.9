@@ -113,7 +113,7 @@ const LOADER_LABEL = { vanilla: "Vanilla", optifine: "OptiFine", fabric: "Fabric
 function instVersionLabel(i) {
   if (i.latest) return "Dernière version" + (i.mc_version ? ` (${i.mc_version})` : "");
   if (i.loader === "vanilla") return i.mc_version;
-  if (i.loader === "pvp") return "Forge 1.8.9 + PvP Client";
+  if (i.loader === "pvp") return `Forge ${i.mc_version} + PvP Client`;
   if (i.loader === "iris") return `${i.mc_version} · Iris & Sodium (shaders)`;
   if (i.loader === "optifine") return `${i.mc_version} · OptiFine ${i.loader_version.replace(/^OptiFine_[^_]+_/, "").replace(/\.jar$/, "").replace(/_/g, " ")}`;
   const lv = i.loader === "forge" ? (i.loader_version.split("-")[1] || i.loader_version) : i.loader_version;
@@ -352,12 +352,12 @@ function editInstance(inst) {
     iris: "Fabric + Sodium (FPS) + Iris (shaders), installés et mis à jour tout seuls. Mets tes shaders dans le dossier shaderpacks.",
     fabric: "Loader léger, idéal pour les versions récentes et les mods d'optimisation.",
     forge: "Le loader classique (1.7.10, 1.8.9, 1.12.2...). Tu peux ajouter OptiFine et des mods en dessous.",
-    pvp: "Minecraft 1.8.9 + Forge + ton mod PvP Client (Old Animations, Toggle Sprint, CPS...).",
+    pvp: "Minecraft + Forge + ton mod PvP Client (Toggle Sprint/Sneak, CPS, Reach, Armor Status... et Old Animations en 1.8.9).",
   };
 
   function autoName() {
     if (nameTouched) return;
-    if (d.loader === "pvp") d.name = "PvP Client 1.8.9";
+    if (d.loader === "pvp") d.name = "PvP Client " + d.mc_version;
     else if (d.latest) d.name = "Dernière version";
     else if (d.loader === "optifine") d.name = `OptiFine ${d.mc_version}`;
     else if (d.mc_version) d.name = d.loader === "vanilla" ? d.mc_version : `${LOADER_LABEL[d.loader]} ${d.mc_version}`;
@@ -372,7 +372,7 @@ function editInstance(inst) {
     info.textContent = INFO[v];
     if (v !== "all") setLoader(v, false);
     const pvp = v === "pvp";
-    search.classList.toggle("hidden", pvp); fbox.classList.toggle("hidden", pvp); vlist.classList.toggle("hidden", pvp);
+    search.classList.toggle("hidden", pvp); fbox.classList.toggle("hidden", pvp);
     vlist.replaceChildren(el("p", { class: "muted", style: "padding:10px" }, "Chargement des versions..."));
     try {
       vanilla = vanilla || (await versions("vanilla"));
@@ -387,7 +387,10 @@ function editInstance(inst) {
     if (d.loader !== l) { d.loader_version = ""; if (!keepVersion && l !== "vanilla") d.latest = false; }
     d.loader = l;
     if (l !== "vanilla") d.latest = false;
-    if (l === "pvp") { d.mc_version = "1.8.9"; d.loader_version = "1.8.9-11.15.1.2318-1.8.9"; d.version_type = "release"; }
+    if (l === "pvp") {
+      if (!state.pvpVersions.includes(d.mc_version)) d.mc_version = state.pvpVersions[0];
+      d.loader_version = state.pvpForge[d.mc_version]; d.version_type = "release";
+    }
     if (isNew && ["grass", "sword", "diamond", "ember"].includes(d.icon)) d.icon = { pvp: "sword", iris: "diamond", optifine: "ember" }[l] || "grass";
     markIcon();
     autoName();
@@ -423,7 +426,13 @@ function editInstance(inst) {
   }
 
   function drawList() {
-    if (view === "pvp") { drawMods(); return; }
+    if (view === "pvp") {
+      vlist.replaceChildren(...state.pvpVersions.map((id) => row(id, id === "1.7.10" ? "Forge 10.13.4.1614" : "Forge 11.15.1.2318", d.mc_version === id, () => {
+        d.mc_version = id; d.loader_version = state.pvpForge[id]; autoName(); drawList();
+      })));
+      drawMods();
+      return;
+    }
     const q = search.value.trim().toLowerCase();
     const rows = [];
     if (view === "all") {
@@ -435,7 +444,7 @@ function editInstance(inst) {
           const pick = (l, lv) => () => { setLoader(l); d.mc_version = id; d.version_type = typeOf(id); d.loader_version = lv; d.latest = false; autoName(); drawList(); };
           const is = (l, lv) => d.loader === l && d.mc_version === id && (lv === undefined || d.loader_version === lv);
           rows.push(row("Vanilla", "", is("vanilla"), pick("vanilla", "")));
-          if (id === "1.8.9" && state.hasPvpMod) rows.push(row("PvP Client", "Forge + ton mod", is("pvp"), pick("pvp", "1.8.9-11.15.1.2318-1.8.9"), ["PvP", "pvp"]));
+          if ((state.pvpVersions || []).includes(id)) rows.push(row("PvP Client", "Forge + ton mod", is("pvp"), pick("pvp", state.pvpForge[id]), ["PvP", "pvp"]));
           for (const f of loaderVersions("optifine", id).list) rows.push(row("OptiFine " + short("optifine", f), "sans Forge", is("optifine", f), pick("optifine", f), ["OptiFine", "optifine"]));
           if ((versionCache.iris?.game_versions || []).includes(id)) rows.push(row("Iris & Sodium", "shaders + FPS", is("iris"), pick("iris", ""), ["Iris", "iris"]));
           if ((versionCache.fabric?.game_versions || []).includes(id)) { const r = loaderVersions("fabric", id).rec; rows.push(row("Fabric " + r, "conseillée", is("fabric"), pick("fabric", r), ["Fabric", "fabric"])); }
@@ -502,7 +511,7 @@ function editInstance(inst) {
     const rows = [];
     const mc = d.mc_version;
     if (["forge", "pvp"].includes(d.loader)) {
-      const pvpOk = mc === "1.8.9" && state.hasPvpMod && d.loader === "forge";
+      const pvpOk = (state.pvpVersions || []).includes(mc) && d.loader === "forge";
       const add = (m, extra) => rows.push(modRow(m, hasMod(m), () => toggleMod(m), extra));
       // 1. toggle sprint / sneak
       if (pvpOk) add({ id: "pvp:Toggle Sprint", title: "Toggle Sprint + Toggle Sneak", description: "R pour courir sans tenir Ctrl, G pour rester accroupi (module de ton PvP Client)." }, "PvP Client");
@@ -513,7 +522,7 @@ function editInstance(inst) {
       if (of.rec) rows.push(modRow({ title: "OptiFine", description: "FPS, zoom (touche C), shaders, textures HD. Téléchargé depuis le site officiel au premier lancement." }, !!d.optifine, () => { d.optifine = d.optifine ? "" : of.rec; drawChips(); drawModRows(); }, short("optifine", of.rec)));
       // 3. les autres modules du PvP Client
       if (pvpOk) {
-        for (const [name, desc] of PVP_MODS) add({ id: "pvp:" + name, title: name, description: desc }, "PvP Client");
+        for (const [name, desc, only] of PVP_MODS) if (!only || only === mc) add({ id: "pvp:" + name, title: name, description: desc }, "PvP Client");
       }
       // 4. mods de bspkrs (CurseForge, téléchargement manuel)
       if (["1.7.10", "1.8", "1.8.9"].includes(mc)) {
@@ -575,7 +584,8 @@ function editInstance(inst) {
 }
 const PVP_MODS = [
   ["FOV", "Garde le FOV du sprint sans qu'il bouge avec Vitesse, zoom de l'arc, FOV forcé."],
-  ["Old Animations", "Animations PvP de la 1.7 : blockhit, manger/boire/arc, sneak doux, armure rouge."],
+  ["Old Animations", "Animations PvP de la 1.7 : blockhit, manger/boire/arc, sneak doux, armure rouge.", "1.8.9"],
+  ["Borderless", "F11 met le jeu en plein écran sans bordure (Alt+Tab sans bug).", "1.7.10"],
   ["CPS", "Tes clics par seconde (gauche et droit)."],
   ["Reach Display", "Distance de ton dernier coup."],
   ["Armor Status", "Durabilité de l'armure et de l'objet en main, flèches avec un arc."],
@@ -875,7 +885,7 @@ function mockInvoke(cmd, args) {
   });
   const vs = [{ id: "1.21.4", type: "release", date: "2024-12-03" }, { id: "24w46a", type: "snapshot", date: "2024-11-13" }, { id: "1.20.1", type: "release", date: "2023-06-12" }, { id: "1.8.9", type: "release", date: "2015-12-09" }, { id: "b1.7.3", type: "old_beta", date: "2011-07-08" }];
   const r = {
-    get_state: () => ({ ...db, hasPvpMod: true, version: "1.0.0", root: "C:\\Users\\toi\\AppData\\Roaming\\.emberlauncher" }),
+    get_state: () => ({ ...db, hasPvpMod: true, pvpVersions: ["1.8.9", "1.7.10"], pvpForge: { "1.8.9": "1.8.9-11.15.1.2318-1.8.9", "1.7.10": "1.7.10-10.13.4.1614-1.7.10" }, version: "1.0.0", root: "C:\\Users\\toi\\AppData\\Roaming\\.emberlauncher" }),
     list_versions: () => args.kind === "vanilla" ? { versions: vs, latest: "1.21.4" }
       : args.kind === "iris" ? { game_versions: ["1.21.4", "1.20.1"] }
       : args.kind === "optifine" ? { "1.8.9": ["OptiFine_1.8.9_HD_U_M5.jar", "OptiFine_1.8.9_HD_U_L5.jar"], "1.20.1": ["OptiFine_1.20.1_HD_U_I6.jar"] }

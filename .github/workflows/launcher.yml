@@ -20,9 +20,32 @@ jobs:
           name: pvp-mod
           path: build/libs/*.jar
 
+  mod1710:
+    name: Compiler le mod PvP Client 1.7.10
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 25
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Compiler
+        working-directory: pvpclient-1.7.10
+        run: chmod +x gradlew && ./gradlew build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pvp-mod-1710
+          path: |
+            pvpclient-1.7.10/build/libs/*.jar
+            !pvpclient-1.7.10/build/libs/*-dev.jar
+            !pvpclient-1.7.10/build/libs/*-sources.jar
+
   launcher:
     name: Compiler le launcher (Windows)
-    needs: mod
+    needs: [mod, mod1710]
+    if: ${{ !cancelled() && needs.mod.result == 'success' }}
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -32,6 +55,12 @@ jobs:
           name: pvp-mod
           path: mod
 
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: pvp-mod-1710
+          path: mod1710
+
       - name: Integrer le mod au launcher
         shell: pwsh
         run: |
@@ -40,6 +69,9 @@ jobs:
           Write-Host "Mod : $($jar.Name)"
           New-Item -ItemType Directory -Force launcher/src-tauri/resources | Out-Null
           Copy-Item $jar.FullName launcher/src-tauri/resources/pvpclient.jar
+          $jar17 = Get-ChildItem mod1710 -Filter *.jar -ErrorAction SilentlyContinue | Select-Object -First 1
+          if ($jar17) { Write-Host "Mod 1.7.10 : $($jar17.Name)"; Copy-Item $jar17.FullName launcher/src-tauri/resources/pvpclient-1.7.10.jar }
+          else { Write-Host "Mod 1.7.10 absent : le launcher sera compile sans" }
 
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
@@ -53,7 +85,7 @@ jobs:
         working-directory: launcher
         run: npx --yes @tauri-apps/cli@2 build
 
-      - name: Test automatique (installe 1.8.9, derniere version, Fabric, Forge 1.8.9 et 1.20.1)
+      - name: Test automatique (installe et prepare les versions principales)
         shell: pwsh
         run: |
           $dir = Join-Path $env:RUNNER_TEMP "selftest"

@@ -22,6 +22,39 @@ use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindowBuilder, Windo
 const PVP_JAR: &[u8] = include_bytes!("../resources/pvpclient.jar");
 #[cfg(not(has_pvp_mod))]
 const PVP_JAR: &[u8] = &[];
+#[cfg(has_pvp_mod_1710)]
+const PVP_JAR_1710: &[u8] = include_bytes!("../resources/pvpclient-1.7.10.jar");
+#[cfg(not(has_pvp_mod_1710))]
+const PVP_JAR_1710: &[u8] = &[];
+
+/// Forge utilise pour le PvP Client 1.7.10.
+const PVP_FORGE_1710: &str = "1.7.10-10.13.4.1614-1.7.10";
+
+fn pvp_jar(mc: &str) -> &'static [u8] {
+    match mc {
+        "1.8.9" => PVP_JAR,
+        "1.7.10" => PVP_JAR_1710,
+        _ => &[],
+    }
+}
+
+fn pvp_versions() -> Vec<&'static str> {
+    ["1.8.9", "1.7.10"].into_iter().filter(|v| !pvp_jar(v).is_empty()).collect()
+}
+
+fn pvp_instance_1710() -> Instance {
+    Instance {
+        id: "pvp-client-1710".into(),
+        name: "PvP Client 1.7.10".into(),
+        loader: "pvp".into(),
+        mc_version: "1.7.10".into(),
+        loader_version: PVP_FORGE_1710.into(),
+        version_type: "release".into(),
+        icon: "sword".into(),
+        created: store::now(),
+        ..Default::default()
+    }
+}
 
 static LAUNCHING: AtomicBool = AtomicBool::new(false);
 
@@ -59,6 +92,9 @@ fn default_instances() -> Vec<Instance> {
         created: now,
         ..Default::default()
     }];
+    if !PVP_JAR_1710.is_empty() {
+        list.insert(0, pvp_instance_1710());
+    }
     if !PVP_JAR.is_empty() {
         list.insert(
             0,
@@ -82,9 +118,20 @@ fn instances() -> Vec<Instance> {
     if !store::instances_path().exists() {
         let list = default_instances();
         let _ = store::save_instances(&list);
+        let _ = std::fs::write(store::root().join(".seeded-pvp1710"), "1");
         return list;
     }
-    store::load_instances()
+    let mut list = store::load_instances();
+    // ajoute une fois l'installation PvP Client 1.7.10 pour ceux qui avaient deja le launcher
+    let seeded = store::root().join(".seeded-pvp1710");
+    if !PVP_JAR_1710.is_empty() && !seeded.exists() {
+        if !list.iter().any(|i| i.loader == "pvp" && i.mc_version == "1.7.10") {
+            list.insert(0, pvp_instance_1710());
+            let _ = store::save_instances(&list);
+        }
+        let _ = std::fs::write(seeded, "1");
+    }
+    list
 }
 
 #[tauri::command]
@@ -93,7 +140,9 @@ fn get_state() -> Value {
         "settings": store::load_settings(),
         "instances": instances(),
         "accounts": account_views(),
-        "hasPvpMod": !PVP_JAR.is_empty(),
+        "hasPvpMod": !pvp_versions().is_empty(),
+        "pvpVersions": pvp_versions(),
+        "pvpForge": {"1.8.9": loaders::PVP_FORGE, "1.7.10": PVP_FORGE_1710},
         "version": env!("CARGO_PKG_VERSION"),
         "root": store::root(),
     })
@@ -366,15 +415,16 @@ async fn install_instance(inst: &mut Instance, progress: &net::Progress) -> anyh
     Ok(id)
 }
 
-fn install_pvp_mod(game_dir: &std::path::Path) -> anyhow::Result<()> {
-    if PVP_JAR.is_empty() {
+fn install_pvp_mod(game_dir: &std::path::Path, mc: &str) -> anyhow::Result<()> {
+    let jar = pvp_jar(mc);
+    if jar.is_empty() {
         return Ok(());
     }
     let mods = game_dir.join("mods");
     std::fs::create_dir_all(&mods)?;
     let target = mods.join("pvpclient.jar");
-    if std::fs::read(&target).map(|b| b != PVP_JAR).unwrap_or(true) {
-        std::fs::write(&target, PVP_JAR)?;
+    if std::fs::read(&target).map(|b| b != jar).unwrap_or(true) {
+        std::fs::write(&target, jar)?;
     }
     Ok(())
 }
@@ -411,7 +461,7 @@ async fn prepare_mods(inst: &Instance, game_dir: &std::path::Path, progress: &ne
     // modules du PvP Client choisis un par un
     let modules: Vec<String> = wanted.iter().filter_map(|m| m.strip_prefix("pvp:").map(String::from)).collect();
     if wanted.iter().any(|m| m == "pvpclient") || !modules.is_empty() {
-        install_pvp_mod(game_dir)?;
+        install_pvp_mod(game_dir, &inst.mc_version)?;
         if !modules.is_empty() {
             apply_pvp_modules(game_dir, &modules)?;
         }
@@ -421,7 +471,7 @@ async fn prepare_mods(inst: &Instance, game_dir: &std::path::Path, progress: &ne
 }
 
 /// Les modules du PvP Client que l'on peut cocher a la creation d'une installation Forge 1.8.9.
-pub const PVP_MODULES: &[&str] = &["Toggle Sprint", "Old Animations", "FOV", "CPS", "Reach Display", "Armor Status", "Potion Effects", "Sidebar", "Fullbright", "Low Fire"];
+pub const PVP_MODULES: &[&str] = &["Toggle Sprint", "Old Animations", "FOV", "CPS", "Reach Display", "Armor Status", "Potion Effects", "Sidebar", "Fullbright", "Low Fire", "Borderless"];
 
 /// Active seulement les modules choisis dans config/pvpclient.json (quand le choix change).
 fn apply_pvp_modules(game_dir: &std::path::Path, modules: &[String]) -> anyhow::Result<()> {
@@ -469,7 +519,7 @@ async fn do_launch(app: &AppHandle, id: &str) -> anyhow::Result<()> {
     let version_id = install_instance(&mut inst, &progress).await?;
     let game_dir = store::instance_dir(&inst.id);
     if inst.loader == "pvp" {
-        install_pvp_mod(&game_dir)?;
+        install_pvp_mod(&game_dir, &inst.mc_version)?;
     }
     prepare_mods(&inst, &game_dir, &progress).await?;
     let ram = if inst.ram > 0 { inst.ram } else { settings.max_ram };
@@ -568,6 +618,7 @@ async fn selftest(dir: &str) -> anyhow::Result<String> {
         ("vanilla", latest.clone(), String::new()),
         ("fabric", latest.clone(), fabric.recommended["*"].clone()),
         ("pvp", "1.8.9".to_string(), loaders::PVP_FORGE.to_string()),
+        ("pvp", "1.7.10".to_string(), PVP_FORGE_1710.to_string()),
         ("iris", iris_mc.clone(), String::new()),
         ("forge", "1.20.1".to_string(), forge.recommended.get("1.20.1").cloned().unwrap_or_default()),
         ("forge", "1.7.10".to_string(), forge.recommended.get("1.7.10").cloned().unwrap_or_default()),
@@ -586,7 +637,7 @@ async fn selftest(dir: &str) -> anyhow::Result<String> {
         let mut inst = Instance { id: format!("t-{loader}-{mc}"), loader: loader.into(), mc_version: mc.clone(), loader_version: lv, ..Default::default() };
         let mref = |id: &str| store::ModRef { id: id.into(), ..Default::default() };
         if loader == "forge" && mc == "1.7.10" {
-            inst.mods = vec![mref("better-sprinting")];
+            inst.mods = vec![mref("better-sprinting"), mref("pvp:CPS"), mref("pvp:Borderless")];
         }
         if loader == "forge" && mc == "1.8.9" {
             inst.mods = vec![mref("pvp:Toggle Sprint"), mref("pvp:FOV"), mref("pvp:CPS")];
@@ -632,7 +683,7 @@ async fn selftest(dir: &str) -> anyhow::Result<String> {
             }
             if loader == "pvp" {
                 // demarre vraiment le jeu ~60 s pour voir Forge charger le mod (pas d'ecran sur le serveur de test)
-                install_pvp_mod(&p.game_dir)?;
+                install_pvp_mod(&p.game_dir, &inst.mc_version)?;
                 let log = p.game_dir.join("selftest-game.log");
                 let f = std::fs::File::create(&log)?;
                 let mut child = std::process::Command::new(&p.java).args(&p.args).current_dir(&p.game_dir).stdout(f.try_clone()?).stderr(f).spawn()?;
