@@ -89,7 +89,7 @@
             <label>Résolution <input type="number" id="s-width" min="640" /> x <input type="number" id="s-height" min="480" /></label>
             <label class="check"><input type="checkbox" id="s-fullscreen" /> Plein écran</label>
           </div>
-          <label class="check"><input type="checkbox" id="s-borderless" /> En 1.7 / 1.8 (jusqu'à 1.12) : plein écran sans bordure, pour rester en plein écran avec Alt+Tab</label>
+          <label class="check"><input type="checkbox" id="s-borderless" /> Plein écran sans bordure en 1.7 / 1.8 (jusqu'à 1.12) : tu restes en plein écran avec Alt+Tab</label>
         </div>
         <div class="card">
           <h3>Options du jeu</h3>
@@ -111,7 +111,8 @@
           <input type="range" id="g-fov" min="30" max="110" />
         </div>
         <div class="card keys-card">
-          <div class="row-between"><h3>Mes touches</h3><div class="row"><button class="btn small" id="keys-reset">Remettre par défaut</button><button class="btn small green" id="keys-apply">Appliquer à toutes mes installations</button></div></div>
+          <div class="row-between"><h3>Mes touches <span class="muted small">(mises dans toutes tes installations)</span></h3><div class="row"><button class="btn small" id="keys-reset">Remettre par défaut</button><button class="btn small green" id="keys-apply">Appliquer à toutes mes installations</button></div></div>
+          <label class="check"><input type="checkbox" id="g-synckeys" /> Synchroniser : remettre ces touches à chaque lancement, dans toutes les installations</label>
           <p class="muted small" style="margin:0">Clique sur une touche puis appuie sur la nouvelle (clavier ou souris). Échap pour annuler. Les touches marquées d'une version n'existent qu'à partir de celle-ci.</p>
           <div class="keys" id="keys"></div>
         </div>

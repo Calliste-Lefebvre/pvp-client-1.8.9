@@ -507,27 +507,45 @@ function editInstance(inst) {
       m.icon ? el("img", { src: m.icon, loading: "lazy" }) : el("div", { class: "noicon" }),
       el("div", { class: "grow" }, el("b", {}, m.title), extra ? el("span", { class: "badge" }, extra) : null, el("div", { class: "muted small" }, m.description || "")));
   }
+  // un mod "maison" n'apparaît que s'il correspond à la recherche (titre, description, mots-clés)
+  const matchQ = (m) => {
+    const q = modQuery.trim().toLowerCase();
+    if (!q) return true;
+    const norm = (t) => (t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+    const hay = norm([m.title, m.description, m.keywords].join(" "));
+    return norm(q).split(/\s+/).every((w) => hay.includes(w));
+  };
   function drawModRows() {
     const rows = [];
     const mc = d.mc_version;
     if (["forge", "pvp"].includes(d.loader)) {
       const pvpOk = (state.pvpVersions || []).includes(mc) && d.loader === "forge";
-      const add = (m, extra) => rows.push(modRow(m, hasMod(m), () => toggleMod(m), extra));
+      const add = (m, extra) => { if (matchQ(m)) rows.push(modRow(m, hasMod(m), () => toggleMod(m), extra)); };
       // 1. toggle sprint / sneak
-      if (pvpOk) add({ id: "pvp:Toggle Sprint", title: "Toggle Sprint + Toggle Sneak", description: "R pour courir sans tenir Ctrl, G pour rester accroupi (module de ton PvP Client)." }, "PvP Client");
+      if (pvpOk) add({ id: "pvp:Toggle Sprint", title: "Toggle Sprint + Toggle Sneak", description: "R pour courir sans tenir Ctrl, G pour rester accroupi (module de ton PvP Client).", keywords: "togglesprint sprint sneak courir accroupi" }, "PvP Client");
       else if (["1.7.10", "1.8", "1.8.8", "1.8.9"].includes(mc) || lastHits.some((h) => h.slug === "better-sprinting"))
-        add({ id: "better-sprinting", slug: "better-sprinting", title: "Better Sprinting", description: "Toggle sprint et toggle sneak, sprint dans toutes les directions (chylex)." }, "toggle sprint");
+        add({ id: "better-sprinting", slug: "better-sprinting", title: "Better Sprinting", description: "Toggle sprint et toggle sneak, sprint dans toutes les directions (chylex).", keywords: "togglesprint sprint sneak courir accroupi" }, "toggle sprint");
       // 2. OptiFine
       const of = loaderVersions("optifine", mc);
-      if (of.rec) rows.push(modRow({ title: "OptiFine", description: "FPS, zoom (touche C), shaders, textures HD. Téléchargé depuis le site officiel au premier lancement." }, !!d.optifine, () => { d.optifine = d.optifine ? "" : of.rec; drawChips(); drawModRows(); }, short("optifine", of.rec)));
+      const ofm = { title: "OptiFine", description: "FPS, zoom (touche C), shaders, textures HD. Téléchargé depuis le site officiel au premier lancement.", keywords: "fps zoom shaders optimisation" };
+      if (of.rec && matchQ(ofm)) rows.push(modRow(ofm, !!d.optifine, () => { d.optifine = d.optifine ? "" : of.rec; drawChips(); drawModRows(); }, short("optifine", of.rec)));
+      // plein écran sans bordure du launcher (marche pour toutes les versions 1.7 à 1.12)
+      if (/^1\.([7-9]|1[0-2])(\.|$)/.test(mc)) {
+        const fs = { title: "Plein écran sans bordure (réglage du launcher)", description: "Le jeu s'ouvre en plein écran et reste en plein écran avec Alt+Tab. Vaut pour toutes tes installations 1.7 à 1.12.", keywords: "fullscreen plein ecran alt tab alttab borderless fenetre" };
+        const on = state.settings.fullscreen && state.settings.borderless;
+        if (matchQ(fs)) rows.push(modRow(fs, on, () => {
+          state.settings.fullscreen = !on; state.settings.borderless = true;
+          invoke("save_settings", { settings: state.settings }); bindSettings(); drawModRows();
+        }, "launcher"));
+      }
       // 3. les autres modules du PvP Client
       if (pvpOk) {
-        for (const [name, desc, only] of PVP_MODS) if (!only || only === mc) add({ id: "pvp:" + name, title: name, description: desc }, "PvP Client");
+        for (const [name, desc, only, label, kw] of PVP_MODS) if (!only || only === mc) add({ id: "pvp:" + name, title: label || name, description: desc, keywords: kw }, "PvP Client");
       }
       // 4. mods de bspkrs (CurseForge, téléchargement manuel)
       if (["1.7.10", "1.8", "1.8.9"].includes(mc)) {
-        add({ id: "cf:armorstatushud", title: "ArmorStatusHUD (bspkrs)", description: "Durabilité de l'armure et de l'objet en main. Téléchargé depuis CurseForge au premier lancement." }, "bspkrs");
-        add({ id: "cf:statuseffecthud", title: "StatusEffectHUD (bspkrs)", description: "Effets de potion à l'écran. Téléchargé depuis CurseForge au premier lancement." }, "bspkrs");
+        add({ id: "cf:armorstatushud", title: "ArmorStatusHUD (bspkrs)", description: "Durabilité de l'armure et de l'objet en main. Téléchargé depuis CurseForge au premier lancement.", keywords: "armor armure hud" }, "bspkrs");
+        add({ id: "cf:statuseffecthud", title: "StatusEffectHUD (bspkrs)", description: "Effets de potion à l'écran. Téléchargé depuis CurseForge au premier lancement.", keywords: "potion effets hud" }, "bspkrs");
       }
     }
     for (const m of lastHits) {
@@ -574,6 +592,8 @@ function editInstance(inst) {
     el("label", { class: "field" }, "Icône", icons),
     el("label", { class: "field" }, "Type", seg),
     info, fbox, search, vlist, loaderRow, modsBox,
+    el("div", { class: "hint" }, "Tes touches, le plein écran, l'échelle de l'interface et le toggle sprint de Paramètres seront mis automatiquement dans cette installation. ",
+      el("a", { href: "#", onclick: (e) => { e.preventDefault(); closeModal(); goTab("settings"); setTimeout(() => $(".keys-card").scrollIntoView({ behavior: "smooth" }), 50); } }, "Voir mes touches")),
     el("details", {}, el("summary", {}, "Options avancées"),
       el("div", { class: "body", style: "padding:10px 0 0" },
         el("label", { class: "field" }, "Mémoire (Mo, vide = paramètres généraux)", ram),
@@ -583,10 +603,10 @@ function editInstance(inst) {
   setView(view);
 }
 const PVP_MODS = [
-  ["FOV", "Garde le FOV du sprint sans qu'il bouge avec Vitesse, zoom de l'arc, FOV forcé."],
+  ["Borderless", "F11 = plein écran sans bordure : tu restes en plein écran quand tu fais Alt+Tab.", "1.7.10", "Plein écran sans bordure (Borderless)", "fullscreen plein ecran alt tab alttab borderless fenetre f11"],
+  ["FOV", "Garde le FOV du sprint sans qu'il bouge avec Vitesse, zoom de l'arc, FOV forcé.", null, null, "fov champ de vision zoom"],
   ["Old Animations", "Animations PvP de la 1.7 : blockhit, manger/boire/arc, sneak doux, armure rouge.", "1.8.9"],
-  ["Borderless", "F11 met le jeu en plein écran sans bordure (Alt+Tab sans bug).", "1.7.10"],
-  ["CPS", "Tes clics par seconde (gauche et droit)."],
+  ["CPS", "Tes clics par seconde (gauche et droit).", null, null, "clics click hud"],
   ["Reach Display", "Distance de ton dernier coup."],
   ["Armor Status", "Durabilité de l'armure et de l'objet en main, flèches avec un arc."],
   ["Potion Effects", "Tes effets de potion et leur durée."],
@@ -762,7 +782,7 @@ function bindGameOptions() {
   const g = state.settings.game;
   const save = () => invoke("save_settings", { settings: state.settings }).catch((e) => toast(e, true));
   const chk = (id, k) => { $(id).checked = g[k]; $(id).onchange = (e) => { g[k] = e.target.checked; save(); }; };
-  chk("#g-enabled", "enabled"); chk("#g-sprint", "toggle_sprint"); chk("#g-crouch", "toggle_crouch"); chk("#g-autojump", "auto_jump"); chk("#g-vsync", "vsync");
+  chk("#g-enabled", "enabled"); chk("#g-sprint", "toggle_sprint"); chk("#g-crouch", "toggle_crouch"); chk("#g-autojump", "auto_jump"); chk("#g-vsync", "vsync"); chk("#g-synckeys", "sync_keys");
   $("#g-gui").value = g.gui_scale; $("#g-gui").onchange = (e) => { g.gui_scale = +e.target.value; save(); };
   $("#g-lang").value = g.french ? "1" : "0"; $("#g-lang").onchange = (e) => { g.french = e.target.value === "1"; save(); };
   const slider = (id, k, fmt = (v) => v) => {
@@ -875,7 +895,7 @@ async function refreshState() {
 function mockInvoke(cmd, args) {
   const now = Date.now() / 1000;
   const db = (window.__mock = window.__mock || {
-    settings: { java_path: "", max_ram: 4096, jvm_args: "-XX:+UseG1GC", width: 1280, height: 720, fullscreen: false, on_launch: "hide", borderless: true, game: { enabled: true, keys: {}, gui_scale: 2, toggle_sprint: true, toggle_crouch: false, auto_jump: false, french: true, render_distance: 12, max_fps: 260, vsync: false, fov: 70 } },
+    settings: { java_path: "", max_ram: 4096, jvm_args: "-XX:+UseG1GC", width: 1280, height: 720, fullscreen: false, on_launch: "hide", borderless: true, game: { enabled: true, keys: {}, gui_scale: 2, toggle_sprint: true, toggle_crouch: false, auto_jump: false, french: true, render_distance: 12, max_fps: 260, vsync: false, fov: 70, sync_keys: true } },
     instances: [
       { id: "pvp-client", name: "PvP Client 1.8.9", loader: "pvp", mc_version: "1.8.9", loader_version: "1.8.9-11.15.1.2318-1.8.9", version_type: "release", icon: "sword", last_played: now - 3600 },
       { id: "latest-release", name: "Dernière version", loader: "vanilla", mc_version: "1.21.4", version_type: "release", icon: "grass", latest: true, last_played: now - 86400 * 3 },

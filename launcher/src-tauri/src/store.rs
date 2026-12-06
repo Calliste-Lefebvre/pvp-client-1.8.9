@@ -161,6 +161,8 @@ pub struct GameOptions {
     pub max_fps: u32,
     pub vsync: bool,
     pub fov: u32,
+    /// remet mes touches a chaque lancement (toutes les installations restent synchronisees)
+    pub sync_keys: bool,
 }
 
 impl Default for GameOptions {
@@ -177,6 +179,7 @@ impl Default for GameOptions {
             max_fps: 260,
             vsync: false,
             fov: 70,
+            sync_keys: true,
         }
     }
 }

@@ -150,6 +150,15 @@ fn key_value(k: &KeyBind, modern: bool) -> Option<String> {
 
 /// `release_time` : date de sortie de la version (sert a choisir le format).
 pub fn apply(game_dir: &Path, o: &GameOptions, release_time: &str) -> Result<()> {
+    write(game_dir, o, release_time, false)
+}
+
+/// Seulement les touches (synchronisation a chaque lancement).
+pub fn apply_keys(game_dir: &Path, o: &GameOptions, release_time: &str) -> Result<()> {
+    write(game_dir, o, release_time, true)
+}
+
+fn write(game_dir: &Path, o: &GameOptions, release_time: &str, keys_only: bool) -> Result<()> {
     let modern_keys = release_time >= "2017-10-25"; // 17w43a (1.13)
     let lower_lang = release_time >= "2016-11-14"; // 1.11
     let path = game_dir.join("options.txt");
@@ -165,6 +174,7 @@ pub fn apply(game_dir: &Path, o: &GameOptions, release_time: &str) -> Result<()>
             lines.push((k.to_string(), v));
         }
     };
+    if !keys_only {
     set("guiScale", o.gui_scale.to_string());
     set("renderDistance", o.render_distance.to_string());
     set("maxFps", o.max_fps.to_string());
@@ -175,6 +185,7 @@ pub fn apply(game_dir: &Path, o: &GameOptions, release_time: &str) -> Result<()>
     set("autoJump", o.auto_jump.to_string());
     if o.french {
         set("lang", if lower_lang { "fr_fr".into() } else { "fr_FR".into() });
+    }
     }
     for (id, k) in &o.keys {
         if let Some(v) = key_value(k, modern_keys) {

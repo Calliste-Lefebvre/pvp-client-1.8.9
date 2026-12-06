@@ -83,6 +83,11 @@ fn mc_at_least(mc: &str, min: &[u32]) -> bool {
     true
 }
 
+/// "1.7.10-10.13.4.1614-1.7.10" -> [10, 13, 4, 1614]
+fn forge_num(full: &str) -> Vec<u64> {
+    full.split('-').nth(1).unwrap_or("").split('.').map(|p| p.parse().unwrap_or(0)).collect()
+}
+
 pub async fn forge_info() -> Result<LoaderInfo> {
     let cache = store::cache_dir();
     let path = cache.join("forge-maven-metadata.xml");
@@ -116,7 +121,8 @@ pub async fn forge_info() -> Result<LoaderInfo> {
         loader_versions.entry(mc).or_default().push(full);
     }
     for list in loader_versions.values_mut() {
-        list.reverse(); // la plus recente d'abord
+        // la plus recente d'abord (tri par numero, l'ordre du fichier Forge n'est pas fiable)
+        list.sort_by(|a, b| forge_num(b).cmp(&forge_num(a)));
     }
     let mut recommended = std::collections::BTreeMap::new();
     for (mc, list) in &loader_versions {

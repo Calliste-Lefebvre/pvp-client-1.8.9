@@ -536,6 +536,8 @@ async fn do_launch(app: &AppHandle, id: &str) -> anyhow::Result<()> {
     if settings.game.enabled && !inst.options_applied {
         options::apply(&prepared.game_dir, &settings.game, &prepared.release_time)?;
         inst.options_applied = true;
+    } else if settings.game.sync_keys && !settings.game.keys.is_empty() {
+        options::apply_keys(&prepared.game_dir, &settings.game, &prepared.release_time)?;
     }
 
     let log_path = store::root().join("logs").join(format!("{}.log", inst.id));

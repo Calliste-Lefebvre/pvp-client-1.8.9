@@ -293,3 +293,5 @@ details summary { cursor: pointer; color: var(--muted); }
 .keybtn:hover { border-color: var(--green-hi); }
 .manual-row { display: flex; gap: 8px; align-items: center; background: var(--bg); border: 1px solid var(--line); border-radius: 4px; padding: 10px; }
 .manual-row .grow { flex: 1; }
+.hint { background: #1f2a1a; border: 1px solid var(--green-lo); border-radius: 4px; padding: 8px 12px; font-size: 12px; color: #cfe3c4; }
+.hint a { color: var(--green-hi); font-weight: 600; }
