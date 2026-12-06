@@ -22,6 +22,13 @@ public abstract class HudModule extends Module {
         this.scale = add(new NumberSetting("scale", "Taille", 1.0, 0.5, 2.0, 0.05));
     }
 
+    /** Couleur noire avec l'opacite choisie (0 a 100 %). */
+    protected static int backgroundColor(NumberSetting opacity) {
+        int alpha = (int) Math.round(opacity.get() / 100.0 * 255.0);
+        alpha = Math.max(0, Math.min(255, alpha));
+        return alpha << 24;
+    }
+
     /** Largeur en pixels (avant la taille). */
     public abstract int getWidth();
 
