@@ -1,11 +1,15 @@
 package fr.pvpclient.module.impl;
 
+import net.minecraftforge.fml.relauncher.ReflectionHelper;
 import fr.pvpclient.module.HudModule;
 import fr.pvpclient.module.settings.BooleanSetting;
 import fr.pvpclient.module.settings.ChoiceSetting;
 import fr.pvpclient.module.settings.NumberSetting;
 import fr.pvpclient.util.RenderUtil;
 import net.minecraft.client.renderer.GlStateManager;
+import net.minecraft.client.gui.GuiScreen;
+import net.minecraft.client.gui.inventory.GuiContainer;
+import net.minecraft.client.renderer.InventoryEffectRenderer;
 import net.minecraft.client.resources.I18n;
 import net.minecraft.potion.Potion;
 import net.minecraft.potion.PotionEffect;
@@ -24,6 +28,7 @@ public class PotionEffects extends HudModule {
     private final BooleanSetting background;
     private final NumberSetting opacity;
     private final ChoiceSetting layout;
+    private final BooleanSetting centerInventory;
 
     public PotionEffects() {
         super("Potion Effects", "Tes effets de potion et leur duree, directement a l'ecran.", true, 0.005F, 0.4F);
@@ -31,6 +36,28 @@ public class PotionEffects extends HudModule {
         background = add(new BooleanSetting("background", "Fond noir", false));
         opacity = add(new NumberSetting("opacity", "Opacite du fond (%)", 44, 0, 100, 1));
         layout = add(new ChoiceSetting("layout", "Disposition", 0, "Verticale", "Horizontale"));
+        centerInventory = add(new BooleanSetting("centerInventory", "Inventaire toujours centre", true));
+    }
+
+    /**
+     * Minecraft decale l'inventaire vers la droite quand on a des effets de potion
+     * (pour les afficher a gauche). Comme ce mod les affiche deja, on remet l'inventaire au centre
+     * et on cache la liste d'effets de l'inventaire.
+     */
+    public void fixInventory(GuiScreen screen) {
+        if (!isEnabled() || !centerInventory.get() || !(screen instanceof InventoryEffectRenderer)) {
+            return;
+        }
+        InventoryEffectRenderer gui = (InventoryEffectRenderer) screen;
+        try {
+            ReflectionHelper.setPrivateValue(InventoryEffectRenderer.class, gui, false,
+                    "hasActivePotionEffects", "field_147045_u");
+            Integer xSize = ReflectionHelper.getPrivateValue(GuiContainer.class, gui, "xSize", "field_146999_f");
+            ReflectionHelper.setPrivateValue(GuiContainer.class, gui, (gui.width - xSize) / 2,
+                    "guiLeft", "field_147003_i");
+        } catch (Exception ignored) {
+            // champ introuvable : on laisse l'inventaire comme Minecraft le place
+        }
     }
 
     private List<PotionEffect> getEffects(boolean preview) {
