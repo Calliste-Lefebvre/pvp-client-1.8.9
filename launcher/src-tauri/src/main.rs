@@ -471,7 +471,7 @@ async fn prepare_mods(inst: &Instance, game_dir: &std::path::Path, progress: &ne
 }
 
 /// Les modules du PvP Client que l'on peut cocher a la creation d'une installation Forge 1.8.9.
-pub const PVP_MODULES: &[&str] = &["Toggle Sprint", "Old Animations", "FOV", "CPS", "Reach Display", "Armor Status", "Potion Effects", "Sidebar", "Fullbright", "Low Fire", "Borderless"];
+pub const PVP_MODULES: &[&str] = &["Toggle Sprint", "Old Animations", "FOV", "CPS", "Reach Display", "Armor Status", "Potion Effects", "Sidebar", "Fullbright", "Low Fire", "Borderless", "Chat"];
 
 /// Active seulement les modules choisis dans config/pvpclient.json (quand le choix change).
 fn apply_pvp_modules(game_dir: &std::path::Path, modules: &[String]) -> anyhow::Result<()> {

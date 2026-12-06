@@ -611,6 +611,7 @@ const PVP_MODS = [
   ["Reach Display", "Distance de ton dernier coup."],
   ["Armor Status", "Durabilité de l'armure et de l'objet en main, flèches avec un arc."],
   ["Potion Effects", "Tes effets de potion et leur durée."],
+  ["Chat", "Fond du chat transparent ou à l'opacité réglable, touche H pour cacher/afficher le chat.", null, null, "chat transparent opacite fond"],
   ["Sidebar", "Déplacer ou cacher le scoreboard, cacher les chiffres rouges."],
   ["Fullbright", "Luminosité au maximum."],
   ["Low Fire", "Feu plus bas quand tu brûles."],
