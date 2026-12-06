@@ -1,8 +1,11 @@
 package fr.pvpclient.mixin;
 
-import fr.pvpclient.PvPConfig;
+import fr.pvpclient.module.ModuleManager;
+import fr.pvpclient.module.impl.LowFire;
+import fr.pvpclient.module.impl.OldAnimations;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.entity.AbstractClientPlayer;
+import net.minecraft.client.renderer.GlStateManager;
 import net.minecraft.client.renderer.ItemRenderer;
 import net.minecraft.item.EnumAction;
 import net.minecraft.item.ItemStack;
@@ -15,11 +18,11 @@ import org.spongepowered.asm.mixin.injection.ModifyArg;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * Animations 1.7 en premiere personne (blockhit, manger/boire, arc).
+ * Rendu en premiere personne :
+ * - animations 1.7 (blockhit, manger/boire, arc) ;
+ * - feu plus bas (Low Fire).
  * <p>
- * En 1.8, quand un objet est en cours d'utilisation, le jeu appelle
- * transformFirstPersonItem(equip, 0.0F) : le coup de bras est ignore.
- * En 1.7, il passait la vraie progression du coup. On remet ce comportement.
+ * Attention : pas de "switch" sur un enum dans un mixin (crash $SwitchMap), seulement des if.
  */
 @Mixin(ItemRenderer.class)
 public abstract class MixinItemRenderer {
@@ -28,12 +31,17 @@ public abstract class MixinItemRenderer {
     private Minecraft mc;
 
     private float pvpclient$partialTicks;
+    private boolean pvpclient$firePushed;
 
     @Inject(method = "renderItemInFirstPerson", at = @At("HEAD"))
     private void pvpclient$storePartialTicks(float partialTicks, CallbackInfo ci) {
         this.pvpclient$partialTicks = partialTicks;
     }
 
+    /**
+     * En 1.8, quand un objet est utilise, le jeu appelle transformFirstPersonItem(equip, 0.0F) :
+     * le coup de bras est ignore. En 1.7 il passait la vraie progression du coup.
+     */
     @ModifyArg(
             method = "renderItemInFirstPerson",
             at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/ItemRenderer;transformFirstPersonItem(FF)V"),
@@ -51,19 +59,42 @@ public abstract class MixinItemRenderer {
         if (stack == null) {
             return swingProgress;
         }
+        OldAnimations anim = ModuleManager.OLD_ANIMATIONS;
         EnumAction action = stack.getItemUseAction();
-        // Pas de "switch" sur un enum dans un mixin : Java cree une classe cachee
-        // ($SwitchMap) qui n'existe pas dans ItemRenderer et le jeu crashe.
         boolean enabled;
         if (action == EnumAction.BLOCK) {
-            enabled = PvPConfig.oldBlockhit;
+            enabled = anim.on(anim.blockhit);
         } else if (action == EnumAction.EAT || action == EnumAction.DRINK) {
-            enabled = PvPConfig.oldEatDrink;
+            enabled = anim.on(anim.eatDrink);
         } else if (action == EnumAction.BOW) {
-            enabled = PvPConfig.oldBow;
+            enabled = anim.on(anim.bow);
         } else {
             enabled = false;
         }
         return enabled ? player.getSwingProgress(this.pvpclient$partialTicks) : swingProgress;
+    }
+
+    @Inject(method = "renderFireInFirstPerson", at = @At("HEAD"), cancellable = true)
+    private void pvpclient$lowFireStart(float partialTicks, CallbackInfo ci) {
+        pvpclient$firePushed = false;
+        LowFire lowFire = ModuleManager.LOW_FIRE;
+        if (!lowFire.isEnabled()) {
+            return;
+        }
+        if (lowFire.hide.get()) {
+            ci.cancel();
+            return;
+        }
+        GlStateManager.pushMatrix();
+        GlStateManager.translate(0.0F, -lowFire.height.getFloat(), 0.0F);
+        pvpclient$firePushed = true;
+    }
+
+    @Inject(method = "renderFireInFirstPerson", at = @At("RETURN"))
+    private void pvpclient$lowFireEnd(float partialTicks, CallbackInfo ci) {
+        if (pvpclient$firePushed) {
+            GlStateManager.popMatrix();
+            pvpclient$firePushed = false;
+        }
     }
 }
