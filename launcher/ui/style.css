@@ -187,6 +187,7 @@ canvas.icon { width: 36px; height: 36px; image-rendering: pixelated; flex: none;
 .badge.forge { background: #3a2c1c; color: #e6a35c; }
 .badge.fabric { background: #2d2a20; color: #dbd0b4; }
 .badge.snapshot { background: #3a3218; color: #e6c84c; }
+.badge.iris { background: #2c1f3a; color: #c79bff; }
 .badge.pvp { background: #3a1c1c; color: #ff7b6b; }
 
 .btn {

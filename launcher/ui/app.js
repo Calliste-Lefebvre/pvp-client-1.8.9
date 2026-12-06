@@ -109,11 +109,12 @@ function openModal(title, body, buttons) {
 $("#modal-bg").addEventListener("mousedown", (e) => { if (e.target.id === "modal-bg") closeModal(); });
 document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeModal(); });
 
-const LOADER_LABEL = { vanilla: "Vanilla", fabric: "Fabric", forge: "Forge", pvp: "PvP Client" };
+const LOADER_LABEL = { vanilla: "Vanilla", fabric: "Fabric", forge: "Forge", iris: "Iris & Sodium", pvp: "PvP Client" };
 function instVersionLabel(i) {
   if (i.latest) return "Dernière version" + (i.mc_version ? ` (${i.mc_version})` : "");
   if (i.loader === "vanilla") return i.mc_version;
   if (i.loader === "pvp") return "Forge 1.8.9 + PvP Client";
+  if (i.loader === "iris") return `${i.mc_version} · Iris & Sodium (shaders)`;
   const lv = i.loader === "forge" ? (i.loader_version.split("-")[1] || i.loader_version) : i.loader_version;
   return `${i.mc_version} · ${LOADER_LABEL[i.loader]} ${lv || ""}`.trim();
 }
@@ -317,7 +318,8 @@ function editInstance(inst) {
     c.addEventListener("click", () => { d.icon = k; icons.querySelectorAll("canvas").forEach((x) => x.classList.toggle("on", x === c)); });
     return c;
   }));
-  const loaders = ["vanilla", "fabric", "forge"].concat(state.hasPvpMod ? ["pvp"] : []);
+  const markIcon = () => icons.querySelectorAll("canvas").forEach((c, i) => c.classList.toggle("on", Object.keys(ICONS)[i] === d.icon));
+  const loaders = ["vanilla", "iris", "fabric", "forge"].concat(state.hasPvpMod ? ["pvp"] : []);
   const seg = el("div", { class: "seg" }, ...loaders.map((l) => el("button", { class: l === d.loader ? "on" : "", onclick: () => setLoader(l) }, LOADER_LABEL[l])));
   const search = el("input", { type: "search", placeholder: "Rechercher une version (ex : 1.8.9)" });
   const fbox = el("div", { class: "row" });
@@ -352,6 +354,7 @@ function editInstance(inst) {
     if (l === "pvp") {
       d.mc_version = "1.8.9"; d.loader_version = "1.8.9-11.15.1.2318-1.8.9"; d.version_type = "release";
       if (isNew && d.icon === "grass") d.icon = "sword";
+      markIcon();
       search.classList.add("hidden"); fbox.classList.add("hidden"); loaderRow.classList.add("hidden");
       vlist.replaceChildren(el("div", { style: "padding:14px;line-height:1.6" },
         el("b", {}, "Minecraft 1.8.9 + Forge + ton mod PvP Client"), el("br"),
@@ -361,7 +364,9 @@ function editInstance(inst) {
       return;
     }
     search.classList.remove("hidden"); fbox.classList.remove("hidden");
-    loaderRow.classList.toggle("hidden", l === "vanilla");
+    loaderRow.classList.toggle("hidden", l === "vanilla" || l === "iris");
+    if (l === "iris" && isNew && d.icon === "grass") d.icon = "diamond";
+    markIcon();
     vlist.replaceChildren(el("p", { class: "muted", style: "padding:10px" }, "Chargement des versions..."));
     try {
       vanilla = vanilla || (await versions("vanilla"));
@@ -395,6 +400,10 @@ function editInstance(inst) {
       return filters.old;
     });
     const rows = [];
+    if (d.loader === "iris") {
+      rows.push(el("div", { class: "vitem", style: "cursor:default;color:var(--muted);font-size:12px" },
+        "Fabric + Sodium (FPS) + Iris (shaders) installés et mis à jour tout seuls. Mets tes shaders dans le dossier shaderpacks."));
+    }
     if (d.loader === "vanilla" && !q) {
       rows.push(el("div", { class: "vitem" + (d.latest ? " on" : ""), onclick: () => pick(null) },
         el("span", {}, el("b", {}, "Dernière version"), el("span", { class: "badge" }, vanilla.latest)), el("span", { class: "d" }, "toujours à jour")));
@@ -419,7 +428,7 @@ function editInstance(inst) {
   }
 
   function fillLoaderVersions() {
-    if (d.loader === "vanilla" || d.loader === "pvp") return;
+    if (d.loader === "vanilla" || d.loader === "pvp" || d.loader === "iris") return;
     const info = versionCache[d.loader];
     const key = d.loader === "fabric" ? "*" : d.mc_version;
     const list = (info.loader_versions[key] || []).slice(0, 80);
@@ -633,6 +642,7 @@ function mockInvoke(cmd, args) {
   const r = {
     get_state: () => ({ ...db, hasPvpMod: true, version: "1.0.0", root: "C:\\Users\\toi\\AppData\\Roaming\\.emberlauncher" }),
     list_versions: () => args.kind === "vanilla" ? { versions: vs, latest: "1.21.4" }
+      : args.kind === "iris" ? { game_versions: ["1.21.4", "1.20.1"] }
       : args.kind === "fabric" ? { game_versions: ["1.21.4", "24w46a", "1.20.1"], loader_versions: { "*": ["0.16.9", "0.16.8"] }, recommended: { "*": "0.16.9" } }
       : { game_versions: ["1.21.4", "1.20.1", "1.8.9"], loader_versions: { "1.20.1": ["1.20.1-47.3.0", "1.20.1-47.2.0"], "1.8.9": ["1.8.9-11.15.1.2318-1.8.9"], "1.21.4": ["1.21.4-54.0.12"] }, recommended: { "1.20.1": "1.20.1-47.3.0", "1.8.9": "1.8.9-11.15.1.2318-1.8.9", "1.21.4": "1.21.4-54.0.12" } },
     skin_library: () => [],

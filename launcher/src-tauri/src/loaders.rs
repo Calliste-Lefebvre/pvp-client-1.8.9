@@ -221,3 +221,91 @@ pub async fn install_forge(full: &str, progress: &Progress) -> Result<String> {
     std::fs::write(&marker, &id)?;
     Ok(id)
 }
+
+// ---------- Iris & Sodium (via Modrinth) ----------
+
+const MODRINTH: &str = "https://api.modrinth.com/v2";
+pub const IRIS_MODS: &[&str] = &["sodium", "iris"];
+
+/// Versions de Minecraft ou Iris ET Sodium existent pour Fabric.
+pub async fn iris_info() -> Result<Value> {
+    let cache = store::cache_dir();
+    let mut sets: Vec<Vec<String>> = vec![];
+    for slug in IRIS_MODS {
+        let p = net::cached_json(&format!("{MODRINTH}/project/{slug}"), &cache.join(format!("modrinth-{slug}.json")), 3600).await?;
+        sets.push(p["game_versions"].as_array().cloned().unwrap_or_default().iter().filter_map(|v| v.as_str().map(String::from)).collect());
+    }
+    let (vanilla, _) = vanilla_versions().await?;
+    let list: Vec<String> = vanilla.iter().map(|v| v.id.clone()).filter(|id| sets.iter().all(|s| s.contains(id))).collect();
+    Ok(serde_json::json!({ "game_versions": list }))
+}
+
+async fn modrinth_version(project: &str, mc: &str) -> Result<Value> {
+    let mut u = url::Url::parse(&format!("{MODRINTH}/project/{project}/version")).unwrap();
+    u.query_pairs_mut().append_pair("loaders", r#"["fabric"]"#).append_pair("game_versions", &format!(r#"["{mc}"]"#));
+    let list = net::get_json(u.as_str()).await?;
+    let arr = list.as_array().cloned().unwrap_or_default();
+    // version stable de preference
+    arr.iter()
+        .find(|v| v["version_type"] == "release")
+        .or(arr.first())
+        .cloned()
+        .ok_or_else(|| anyhow!("{project} n'existe pas encore pour Minecraft {mc}"))
+}
+
+/// Installe (ou met a jour, au plus une fois par jour) Sodium + Iris et leurs dependances dans mods/.
+pub async fn ensure_iris_mods(game_dir: &std::path::Path, mc: &str, progress: &Progress) -> Result<()> {
+    let mods = game_dir.join("mods");
+    std::fs::create_dir_all(&mods)?;
+    let state_path = game_dir.join(".ember-mods.json");
+    let state: Value = store::read_json::<Option<Value>>(&state_path).unwrap_or(Value::Null);
+    let files_ok = state["files"].as_array().map(|f| !f.is_empty() && f.iter().all(|n| mods.join(n.as_str().unwrap_or("?")).exists())).unwrap_or(false);
+    let recent = state["checked"].as_u64().map(|t| store::now().saturating_sub(t) < 86400).unwrap_or(false);
+    if files_ok && recent && state["mc"] == mc {
+        return Ok(());
+    }
+    progress("Recherche de Sodium et Iris", 0, 1);
+    let mut queue: Vec<String> = IRIS_MODS.iter().map(|s| s.to_string()).collect();
+    let mut done_projects = std::collections::HashSet::new();
+    let mut jobs = vec![];
+    let mut names = vec![];
+    while let Some(project) = queue.pop() {
+        let v = match modrinth_version(&project, mc).await {
+            Ok(v) => v,
+            Err(e) => {
+                if files_ok {
+                    return Ok(()); // hors ligne : on garde ce qui est deja installe
+                }
+                return Err(e);
+            }
+        };
+        if !done_projects.insert(v["project_id"].as_str().unwrap_or(&project).to_string()) {
+            continue;
+        }
+        let files = v["files"].as_array().cloned().unwrap_or_default();
+        let file = files.iter().find(|f| f["primary"].as_bool().unwrap_or(false)).or(files.first()).cloned().ok_or_else(|| anyhow!("fichier introuvable pour {project}"))?;
+        let name = file["filename"].as_str().unwrap_or("mod.jar").replace(['/', '\\'], "_");
+        jobs.push(Job::new(file["url"].as_str().unwrap_or_default(), mods.join(&name), file["hashes"]["sha1"].as_str().map(String::from), file["size"].as_u64()));
+        names.push(name);
+        for dep in v["dependencies"].as_array().cloned().unwrap_or_default() {
+            if dep["dependency_type"] == "required" {
+                if let Some(pid) = dep["project_id"].as_str() {
+                    if !done_projects.contains(pid) {
+                        queue.push(pid.to_string());
+                    }
+                }
+            }
+        }
+    }
+    net::download_all(jobs, "Telechargement de Sodium et Iris", progress).await?;
+    // supprime les anciennes versions installees par le launcher
+    for old in state["files"].as_array().cloned().unwrap_or_default() {
+        if let Some(n) = old.as_str() {
+            if !names.iter().any(|x| x == n) {
+                let _ = std::fs::remove_file(mods.join(n));
+            }
+        }
+    }
+    store::write_json(&state_path, &serde_json::json!({"mc": mc, "checked": store::now(), "files": names}))?;
+    Ok(())
+}

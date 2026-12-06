@@ -110,6 +110,7 @@ async fn list_versions(kind: String) -> CmdResult<Value> {
         }
         "fabric" => Ok(json!(loaders::fabric_info().await.map_err(err)?)),
         "forge" => Ok(json!(loaders::forge_info().await.map_err(err)?)),
+        "iris" => loaders::iris_info().await.map_err(err),
         _ => Err("type inconnu".into()),
     }
 }
@@ -290,7 +291,7 @@ async fn install_instance(inst: &mut Instance, progress: &net::Progress) -> anyh
     }
     progress("Preparation de la version", 0, 1);
     let id = match inst.loader.as_str() {
-        "fabric" => {
+        "fabric" | "iris" => {
             if inst.loader_version.is_empty() {
                 inst.loader_version = loaders::fabric_info().await?.recommended.get("*").cloned().unwrap_or_default();
             }
@@ -353,6 +354,9 @@ async fn do_launch(app: &AppHandle, id: &str) -> anyhow::Result<()> {
     let game_dir = store::instance_dir(&inst.id);
     if inst.loader == "pvp" {
         install_pvp_mod(&game_dir)?;
+    }
+    if inst.loader == "iris" {
+        loaders::ensure_iris_mods(&game_dir, &inst.mc_version, &progress).await?;
     }
     let ram = if inst.ram > 0 { inst.ram } else { settings.max_ram };
     let prepared = game::prepare(
@@ -434,11 +438,13 @@ async fn selftest(dir: &str) -> anyhow::Result<String> {
     let fabric = loaders::fabric_info().await?;
     let forge = loaders::forge_info().await?;
     let (_, latest) = loaders::vanilla_versions().await?;
+    let iris_mc = loaders::iris_info().await?["game_versions"][0].as_str().unwrap_or_default().to_string();
     let cases = vec![
         ("vanilla", "1.8.9".to_string(), String::new()),
         ("vanilla", latest.clone(), String::new()),
         ("fabric", latest.clone(), fabric.recommended["*"].clone()),
         ("pvp", "1.8.9".to_string(), loaders::PVP_FORGE.to_string()),
+        ("iris", iris_mc.clone(), String::new()),
         ("forge", "1.20.1".to_string(), forge.recommended.get("1.20.1").cloned().unwrap_or_default()),
     ];
     let mut failed = false;
@@ -461,6 +467,11 @@ async fn selftest(dir: &str) -> anyhow::Result<String> {
                 }
             }
             let out = std::process::Command::new(&p.java).arg("-version").output()?;
+            if loader == "iris" {
+                loaders::ensure_iris_mods(&p.game_dir, &inst.mc_version, &progress).await?;
+                let mods: Vec<String> = std::fs::read_dir(p.game_dir.join("mods"))?.filter_map(|e| e.ok()).map(|e| e.file_name().to_string_lossy().to_string()).collect();
+                report.push_str(&format!("--- mods Iris : {mods:?}\n"));
+            }
             if loader == "pvp" {
                 // demarre vraiment le jeu ~60 s pour voir Forge charger le mod (pas d'ecran sur le serveur de test)
                 install_pvp_mod(&p.game_dir)?;

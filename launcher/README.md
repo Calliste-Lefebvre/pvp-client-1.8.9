@@ -3,7 +3,7 @@
 Launcher Minecraft Java pour Windows, inspiré des anciens launchers : léger (~10 Mo), rapide, sans pub.
 
 - **Jouer** : choisis une installation en bas, clique sur JOUER. Raccourcis vers OptiFine, Forge, Fabric, Iris Shaders et Sodium.
-- **Installations** : versions officielles, snapshots, anciennes versions, Fabric, Forge, et le **PvP Client 1.8.9** (Forge + le mod de ce dépôt, déjà intégré).
+- **Installations** : versions officielles, snapshots, anciennes versions, **Iris & Sodium** (shaders en un clic, comme OptiFine), Fabric, Forge, et le **PvP Client 1.8.9** (Forge + le mod de ce dépôt, déjà intégré).
 - **Skins** : voir ton skin, en ajouter à ta bibliothèque, en changer en un clic.
 - **Paramètres** : comptes Microsoft, mémoire, Java, résolution.
 
