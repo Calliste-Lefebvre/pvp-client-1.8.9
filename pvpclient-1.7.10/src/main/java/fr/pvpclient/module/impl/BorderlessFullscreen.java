@@ -1,5 +1,6 @@
 package fr.pvpclient.module.impl;
 
+import cpw.mods.fml.common.Loader;
 import cpw.mods.fml.relauncher.ReflectionHelper;
 import fr.pvpclient.module.Module;
 import net.minecraft.client.Minecraft;
@@ -26,6 +27,8 @@ public class BorderlessFullscreen extends Module {
     private boolean checkedStartup;
 
     private Method resizeMethod;
+    /** null = pas encore verifie. */
+    private Boolean otherModLoaded;
 
     public BorderlessFullscreen() {
         super("Borderless", "Plein ecran sans bordure : F11 met le jeu en plein ecran sans bordure, Alt+Tab ne fait plus sortir du plein ecran.", true);
@@ -33,15 +36,34 @@ public class BorderlessFullscreen extends Module {
 
     @Override
     protected void onDisable() {
-        if (borderless) {
+        if (borderless && !isOtherModLoaded()) {
             setVanillaFullscreen(false);
             exitBorderless();
         }
     }
 
+    /**
+     * Si le mod "Fullscreen Windowed" (modid fw) est installe, c'est lui qui gere le plein ecran :
+     * on ne fait rien, sinon les deux mods se battent pour la fenetre et le jeu peut crasher.
+     */
+    public boolean isOtherModLoaded() {
+        if (otherModLoaded == null) {
+            otherModLoaded = Loader.isModLoaded("fw");
+        }
+        return otherModLoaded;
+    }
+
+    @Override
+    public String getDescription() {
+        if (isOtherModLoaded()) {
+            return "Desactive automatiquement : le mod Fullscreen Windowed est installe et s'occupe deja du plein ecran.";
+        }
+        return super.getDescription();
+    }
+
     @Override
     public void onTick() {
-        if (!isEnabled() || !Display.isCreated()) {
+        if (!isEnabled() || !Display.isCreated() || isOtherModLoaded()) {
             return;
         }
         if (!checkedStartup) {
