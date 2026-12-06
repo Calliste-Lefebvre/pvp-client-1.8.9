@@ -291,3 +291,5 @@ details summary { cursor: pointer; color: var(--muted); }
 .keybtn { min-width: 110px; background: var(--bg); border: 1px solid var(--line); border-radius: 3px; padding: 5px 8px; cursor: pointer; text-align: center; font-weight: 600; }
 .keybtn.wait { border-color: var(--accent); color: var(--accent); }
 .keybtn:hover { border-color: var(--green-hi); }
+.manual-row { display: flex; gap: 8px; align-items: center; background: var(--bg); border: 1px solid var(--line); border-radius: 4px; padding: 10px; }
+.manual-row .grow { flex: 1; }

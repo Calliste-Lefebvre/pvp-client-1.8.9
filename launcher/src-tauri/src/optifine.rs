@@ -101,21 +101,8 @@ pub fn import(path: &str) -> Result<String> {
     Ok(name)
 }
 
-pub struct Missing(pub String);
-impl std::fmt::Display for Missing {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "OPTIFINE_NEEDED:{}", self.0)
-    }
-}
-impl std::fmt::Debug for Missing {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "{self}")
-    }
-}
-impl std::error::Error for Missing {}
-
 pub fn require(file: &str) -> Result<PathBuf> {
-    find(file).ok_or_else(|| anyhow::Error::new(Missing(file.to_string())))
+    find(file).ok_or_else(|| crate::manual::needed_error(&[format!("optifine:{file}")]))
 }
 
 /// Cree la version "1.8.9-OptiFine_HD_U_M5" (OptiFine seul, sans Forge), comme son installateur.

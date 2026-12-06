@@ -5,6 +5,7 @@ mod auth;
 mod game;
 mod java;
 mod loaders;
+mod manual;
 mod net;
 mod optifine;
 mod options;
@@ -195,23 +196,22 @@ async fn search_mods(query: String, loader: String, mc: String) -> CmdResult<Val
 }
 
 #[tauri::command]
-fn optifine_found(file: String) -> bool {
-    optifine::find(&file).is_some()
+fn manual_found(id: String) -> bool {
+    manual::find(&id).is_some()
 }
 
 #[tauri::command]
-fn optifine_open_page(file: String) -> CmdResult<()> {
-    open::that_detached(optifine::download_page(&file)).map_err(|e| e.to_string())
+fn manual_open_page(id: String) -> CmdResult<()> {
+    let url = manual::page(&id).ok_or("page inconnue")?;
+    open::that_detached(url).map_err(|e| e.to_string())
 }
 
 #[tauri::command]
-fn optifine_import(name: String, data: String) -> CmdResult<String> {
+fn manual_import(id: String, name: String, data: String) -> CmdResult<()> {
     use base64::Engine;
     let raw = data.split_once(',').map(|(_, b)| b).unwrap_or(&data);
     let bytes = base64::engine::general_purpose::STANDARD.decode(raw).map_err(|e| e.to_string())?;
-    let tmp = std::env::temp_dir().join(name.replace(['/', '\\'], "_"));
-    std::fs::write(&tmp, bytes).map_err(|e| e.to_string())?;
-    optifine::import(&tmp.to_string_lossy()).map_err(err)
+    manual::import(&id, &name, &bytes).map_err(err)
 }
 
 /// Reapplique tes reglages du jeu (touches...) a toutes les installations deja lancees.
@@ -393,15 +393,59 @@ async fn prepare_mods(inst: &Instance, game_dir: &std::path::Path, progress: &ne
         "forge" | "pvp" => "forge",
         _ => return Ok(()),
     };
+    let mut missing: Vec<String> = vec![];
     if loader == "forge" && !inst.optifine.is_empty() {
-        optifine::install_as_mod(&inst.optifine, game_dir)?;
+        if optifine::find(&inst.optifine).is_some() {
+            optifine::install_as_mod(&inst.optifine, game_dir)?;
+        } else {
+            missing.push(format!("optifine:{}", inst.optifine));
+        }
     }
     let mut wanted = wanted_mods(inst);
-    if wanted.iter().any(|m| m == "pvpclient") {
-        install_pvp_mod(game_dir)?;
-        wanted.retain(|m| m != "pvpclient");
+    // mods CurseForge (bspkrs) : a telecharger par l'utilisateur
+    let cf: Vec<String> = wanted.iter().filter_map(|m| m.strip_prefix("cf:").map(String::from)).collect();
+    manual::install_cf(&cf, &inst.mc_version, game_dir, &mut missing)?;
+    if !missing.is_empty() {
+        return Err(manual::needed_error(&missing));
     }
+    // modules du PvP Client choisis un par un
+    let modules: Vec<String> = wanted.iter().filter_map(|m| m.strip_prefix("pvp:").map(String::from)).collect();
+    if wanted.iter().any(|m| m == "pvpclient") || !modules.is_empty() {
+        install_pvp_mod(game_dir)?;
+        if !modules.is_empty() {
+            apply_pvp_modules(game_dir, &modules)?;
+        }
+    }
+    wanted.retain(|m| m != "pvpclient" && !m.starts_with("pvp:") && !m.starts_with("cf:"));
     loaders::ensure_mods(game_dir, &inst.mc_version, loader, &wanted, progress).await
+}
+
+/// Les modules du PvP Client que l'on peut cocher a la creation d'une installation Forge 1.8.9.
+pub const PVP_MODULES: &[&str] = &["Toggle Sprint", "Old Animations", "FOV", "CPS", "Reach Display", "Armor Status", "Potion Effects", "Sidebar", "Fullbright", "Low Fire"];
+
+/// Active seulement les modules choisis dans config/pvpclient.json (quand le choix change).
+fn apply_pvp_modules(game_dir: &std::path::Path, modules: &[String]) -> anyhow::Result<()> {
+    let marker = game_dir.join(".ember-pvp.json");
+    let mut sorted = modules.to_vec();
+    sorted.sort();
+    if store::read_json::<Vec<String>>(&marker) == sorted {
+        return Ok(());
+    }
+    let cfg = game_dir.join("config").join("pvpclient.json");
+    let mut root: Value = store::read_json::<Option<Value>>(&cfg).unwrap_or_else(|| json!({}));
+    if !root.is_object() {
+        root = json!({});
+    }
+    for m in PVP_MODULES {
+        let on = modules.iter().any(|x| x == m);
+        let entry = root.as_object_mut().unwrap().entry(m.to_string()).or_insert_with(|| json!({}));
+        if !entry.is_object() {
+            *entry = json!({});
+        }
+        entry["enabled"] = json!(on);
+    }
+    store::write_json(&cfg, &root)?;
+    store::write_json(&marker, &sorted)
 }
 
 fn log_tail(path: &std::path::Path) -> String {
@@ -429,8 +473,12 @@ async fn do_launch(app: &AppHandle, id: &str) -> anyhow::Result<()> {
     }
     prepare_mods(&inst, &game_dir, &progress).await?;
     let ram = if inst.ram > 0 { inst.ram } else { settings.max_ram };
+    let screen = app.get_webview_window("main").and_then(|w| w.current_monitor().ok().flatten()).map(|m| {
+        let sz = m.size().to_logical::<f64>(m.scale_factor());
+        (sz.width.round() as u32, sz.height.round() as u32)
+    });
     let prepared = game::prepare(
-        game::LaunchOptions { version_id: &version_id, game_dir, account: &account, settings: &settings, ram, extra_jvm: &inst.jvm_args },
+        game::LaunchOptions { version_id: &version_id, game_dir, account: &account, settings: &settings, ram, extra_jvm: &inst.jvm_args, screen },
         &progress,
     )
     .await?;
@@ -508,7 +556,8 @@ async fn selftest(dir: &str) -> anyhow::Result<String> {
     std::env::set_var("EMBER_HOME", dir);
     let mut report = String::new();
     let progress: net::Progress = Arc::new(|_, _, _| {});
-    let settings = Settings::default();
+    let mut settings = Settings::default();
+    settings.fullscreen = true; // pour verifier le plein ecran sans bordure des vieilles versions
     let account = game::offline_account();
     let fabric = loaders::fabric_info().await?;
     let forge = loaders::forge_info().await?;
@@ -521,6 +570,8 @@ async fn selftest(dir: &str) -> anyhow::Result<String> {
         ("pvp", "1.8.9".to_string(), loaders::PVP_FORGE.to_string()),
         ("iris", iris_mc.clone(), String::new()),
         ("forge", "1.20.1".to_string(), forge.recommended.get("1.20.1").cloned().unwrap_or_default()),
+        ("forge", "1.7.10".to_string(), forge.recommended.get("1.7.10").cloned().unwrap_or_default()),
+        ("forge", "1.8.9".to_string(), loaders::PVP_FORGE.to_string()),
     ];
     let mut failed = false;
     match optifine::versions().await {
@@ -533,10 +584,17 @@ async fn selftest(dir: &str) -> anyhow::Result<String> {
     }
     for (loader, mc, lv) in cases {
         let mut inst = Instance { id: format!("t-{loader}-{mc}"), loader: loader.into(), mc_version: mc.clone(), loader_version: lv, ..Default::default() };
+        let mref = |id: &str| store::ModRef { id: id.into(), ..Default::default() };
+        if loader == "forge" && mc == "1.7.10" {
+            inst.mods = vec![mref("better-sprinting")];
+        }
+        if loader == "forge" && mc == "1.8.9" {
+            inst.mods = vec![mref("pvp:Toggle Sprint"), mref("pvp:FOV"), mref("pvp:CPS")];
+        }
         let r: anyhow::Result<String> = async {
             let vid = install_instance(&mut inst, &progress).await?;
             let p = game::prepare(
-                game::LaunchOptions { version_id: &vid, game_dir: store::instance_dir(&inst.id), account: &account, settings: &settings, ram: 2048, extra_jvm: "" },
+                game::LaunchOptions { version_id: &vid, game_dir: store::instance_dir(&inst.id), account: &account, settings: &settings, ram: 2048, extra_jvm: "", screen: Some((1920, 1080)) },
                 &progress,
             )
             .await?;
@@ -557,6 +615,12 @@ async fn selftest(dir: &str) -> anyhow::Result<String> {
                 options::apply(&p.game_dir, &g, &p.release_time)?;
                 let o = std::fs::read_to_string(p.game_dir.join("options.txt"))?;
                 report.push_str(&format!("--- options ({}) : {}\n", p.release_time, o.lines().filter(|l| l.starts_with("key_") || l.starts_with("lang")).collect::<Vec<_>>().join(" ")));
+            }
+            if loader == "forge" && (mc == "1.7.10" || mc == "1.8.9") {
+                prepare_mods(&inst, &p.game_dir, &progress).await?;
+                let mods: Vec<String> = std::fs::read_dir(p.game_dir.join("mods"))?.filter_map(|e| e.ok()).map(|e| e.file_name().to_string_lossy().to_string()).collect();
+                let cfg = std::fs::read_to_string(p.game_dir.join("config/pvpclient.json")).unwrap_or_default().replace(['\n', ' '], "");
+                report.push_str(&format!("--- mods {mc} : {mods:?} | config : {cfg}\n"));
             }
             if loader == "iris" {
                 let extra = vec!["lithium".to_string()];
@@ -633,9 +697,9 @@ fn main() {
             skin_remove,
             launch,
             search_mods,
-            optifine_found,
-            optifine_open_page,
-            optifine_import,
+            manual_found,
+            manual_open_page,
+            manual_import,
             apply_options_all
         ])
         .run(tauri::generate_context!())

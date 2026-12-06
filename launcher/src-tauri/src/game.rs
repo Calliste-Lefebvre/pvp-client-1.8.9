@@ -386,6 +386,8 @@ pub struct LaunchOptions<'a> {
     pub settings: &'a Settings,
     pub ram: u32,
     pub extra_jvm: &'a str,
+    /// taille de l'ecran (pour le plein ecran sans bordure)
+    pub screen: Option<(u32, u32)>,
 }
 
 pub async fn prepare(opts: LaunchOptions<'_>, progress: &Progress) -> Result<Prepared> {
@@ -468,11 +470,18 @@ pub async fn prepare(opts: LaunchOptions<'_>, progress: &Progress) -> Result<Pre
     vars.insert("classpath", classpath.clone());
     vars.insert("classpath_separator", cp_sep().into());
     vars.insert("library_directory", store::libraries_dir().to_string_lossy().to_string());
-    vars.insert("resolution_width", s.width.to_string());
-    vars.insert("resolution_height", s.height.to_string());
+
+    // vieilles versions (LWJGL 2) : le vrai plein ecran bugue avec Alt+Tab,
+    // on fait une fenetre sans bordure de la taille de l'ecran a la place
+    let legacy = v["minecraftArguments"].is_string();
+    let borderless = legacy && s.fullscreen && s.borderless && opts.screen.is_some();
+    let (win_w, win_h) = if borderless { opts.screen.unwrap() } else { (s.width, s.height) };
+    let fullscreen = s.fullscreen && !borderless;
+    vars.insert("resolution_width", win_w.to_string());
+    vars.insert("resolution_height", win_h.to_string());
 
     let mut features = HashMap::new();
-    features.insert("has_custom_resolution", !s.fullscreen);
+    features.insert("has_custom_resolution", !fullscreen);
     features.insert("is_demo_user", false);
 
     let mut args: Vec<String> = vec![];
@@ -483,6 +492,9 @@ pub async fn prepare(opts: LaunchOptions<'_>, progress: &Progress) -> Result<Pre
         args.push(a.to_string());
     }
     args.push("-Dlog4j2.formatMsgNoLookups=true".into());
+    if borderless {
+        args.push("-Dorg.lwjgl.opengl.Window.undecorated=true".into());
+    }
     if let Some(a) = log_arg {
         args.push(a);
     }
@@ -503,13 +515,13 @@ pub async fn prepare(opts: LaunchOptions<'_>, progress: &Progress) -> Result<Pre
         for a in legacy.split_whitespace() {
             args.push(substitute(a, &vars));
         }
-        if !s.fullscreen {
-            args.extend(["--width".into(), s.width.to_string(), "--height".into(), s.height.to_string()]);
+        if !fullscreen {
+            args.extend(["--width".into(), win_w.to_string(), "--height".into(), win_h.to_string()]);
         }
     } else {
         push_args(&v["arguments"]["game"], &features, &vars, &mut args);
     }
-    if s.fullscreen {
+    if fullscreen {
         args.push("--fullscreen".into());
     }
 

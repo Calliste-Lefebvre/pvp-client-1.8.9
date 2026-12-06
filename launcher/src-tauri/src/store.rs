@@ -65,6 +65,8 @@ pub struct Settings {
     pub width: u32,
     pub height: u32,
     pub fullscreen: bool,
+    /// plein ecran "fenetre sans bordure" pour les vieilles versions (alt-tab sans bug)
+    pub borderless: bool,
     /// "keep" (rester ouvert), "hide" (cacher puis revenir), "close"
     pub on_launch: String,
     pub show_snapshots: bool,
@@ -80,6 +82,7 @@ impl Default for Settings {
             width: 1280,
             height: 720,
             fullscreen: false,
+            borderless: true,
             on_launch: "hide".into(),
             show_snapshots: false,
             game: GameOptions::default(),

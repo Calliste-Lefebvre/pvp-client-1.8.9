@@ -213,8 +213,8 @@ async function play(id) {
     running.add(inst.id);
     await refreshState();
   } catch (e) {
-    const m = String(e).match(/OPTIFINE_NEEDED:(\S+\.jar)/);
-    if (m) optifineNeeded(m[1], inst.id);
+    const m = String(e).match(/MANUAL_NEEDED:(\[.*\])/s);
+    if (m) manualNeeded(JSON.parse(m[1]), inst.id);
     else toast("Lancement impossible : " + e, true);
   } finally {
     launching = false;
@@ -502,15 +502,28 @@ function editInstance(inst) {
     const rows = [];
     const mc = d.mc_version;
     if (["forge", "pvp"].includes(d.loader)) {
+      const pvpOk = mc === "1.8.9" && state.hasPvpMod && d.loader === "forge";
+      const add = (m, extra) => rows.push(modRow(m, hasMod(m), () => toggleMod(m), extra));
+      // 1. toggle sprint / sneak
+      if (pvpOk) add({ id: "pvp:Toggle Sprint", title: "Toggle Sprint + Toggle Sneak", description: "R pour courir sans tenir Ctrl, G pour rester accroupi (module de ton PvP Client)." }, "PvP Client");
+      else if (["1.7.10", "1.8", "1.8.8", "1.8.9"].includes(mc) || lastHits.some((h) => h.slug === "better-sprinting"))
+        add({ id: "better-sprinting", slug: "better-sprinting", title: "Better Sprinting", description: "Toggle sprint et toggle sneak, sprint dans toutes les directions (chylex)." }, "toggle sprint");
+      // 2. OptiFine
       const of = loaderVersions("optifine", mc);
       if (of.rec) rows.push(modRow({ title: "OptiFine", description: "FPS, zoom (touche C), shaders, textures HD. Téléchargé depuis le site officiel au premier lancement." }, !!d.optifine, () => { d.optifine = d.optifine ? "" : of.rec; drawChips(); drawModRows(); }, short("optifine", of.rec)));
-      if (mc === "1.8.9" && state.hasPvpMod && d.loader === "forge") {
-        const pvp = { id: "pvpclient", slug: "pvpclient", title: "PvP Client" };
-        rows.push(modRow({ ...pvp, description: "Ton mod : Old Animations 1.7, Toggle Sprint, CPS, Reach Display, Armor Status..." }, hasMod(pvp), () => toggleMod(pvp), "ton mod"));
+      // 3. les autres modules du PvP Client
+      if (pvpOk) {
+        for (const [name, desc] of PVP_MODS) add({ id: "pvp:" + name, title: name, description: desc }, "PvP Client");
+      }
+      // 4. mods de bspkrs (CurseForge, téléchargement manuel)
+      if (["1.7.10", "1.8", "1.8.9"].includes(mc)) {
+        add({ id: "cf:armorstatushud", title: "ArmorStatusHUD (bspkrs)", description: "Durabilité de l'armure et de l'objet en main. Téléchargé depuis CurseForge au premier lancement." }, "bspkrs");
+        add({ id: "cf:statuseffecthud", title: "StatusEffectHUD (bspkrs)", description: "Effets de potion à l'écran. Téléchargé depuis CurseForge au premier lancement." }, "bspkrs");
       }
     }
     for (const m of lastHits) {
       if (d.loader === "iris" && ["sodium", "iris"].includes(m.slug)) continue;
+      if (m.slug === "better-sprinting" && rows.length && ["forge", "pvp"].includes(d.loader)) continue;
       rows.push(modRow(m, hasMod(m), () => toggleMod(m), m.downloads ? fmtDl(m.downloads) : null));
     }
     modList.replaceChildren(...(rows.length ? rows : [el("p", { class: "muted", style: "padding:10px" }, "Aucun mod trouvé pour cette version.")]));
@@ -560,6 +573,17 @@ function editInstance(inst) {
   if (!isNew && d.mc_version) search.value = "";
   setView(view);
 }
+const PVP_MODS = [
+  ["FOV", "Garde le FOV du sprint sans qu'il bouge avec Vitesse, zoom de l'arc, FOV forcé."],
+  ["Old Animations", "Animations PvP de la 1.7 : blockhit, manger/boire/arc, sneak doux, armure rouge."],
+  ["CPS", "Tes clics par seconde (gauche et droit)."],
+  ["Reach Display", "Distance de ton dernier coup."],
+  ["Armor Status", "Durabilité de l'armure et de l'objet en main, flèches avec un arc."],
+  ["Potion Effects", "Tes effets de potion et leur durée."],
+  ["Sidebar", "Déplacer ou cacher le scoreboard, cacher les chiffres rouges."],
+  ["Fullbright", "Luminosité au maximum."],
+  ["Low Fire", "Feu plus bas quand tu brûles."],
+];
 const fmtDl = (n) => (n >= 1e6 ? (n / 1e6).toFixed(n >= 1e7 ? 0 : 1) + " M" : n >= 1e3 ? Math.round(n / 1e3) + " k" : n) + " téléch.";
 
 
@@ -696,6 +720,8 @@ function bindSettings() {
   $("#s-width").value = s.width; $("#s-height").value = s.height;
   $("#s-width").onchange = (e) => { s.width = +e.target.value || 1280; save(); };
   $("#s-height").onchange = (e) => { s.height = +e.target.value || 720; save(); };
+  $("#s-borderless").checked = s.borderless;
+  $("#s-borderless").onchange = (e) => { s.borderless = e.target.checked; save(); };
   $("#s-fullscreen").checked = s.fullscreen;
   $("#s-fullscreen").onchange = (e) => { s.fullscreen = e.target.checked; save(); };
   $("#s-onlaunch").value = s.on_launch;
@@ -776,37 +802,46 @@ $("#keys-apply").addEventListener("click", async () => {
   catch (e) { toast(e, true); }
 });
 
-// ---------------- OptiFine à télécharger ----------------
-function optifineNeeded(file, instId) {
+// ---------------- Mods à télécharger soi-même (OptiFine, bspkrs) ----------------
+function manualNeeded(items, instId) {
   let timer = null;
-  const status = el("p", { class: "muted" }, "En attente du fichier dans ton dossier Téléchargements...");
-  const picker = el("input", { type: "file", accept: ".jar", class: "hidden" });
-  picker.addEventListener("change", () => {
-    const f = picker.files[0];
-    if (!f) return;
-    const r = new FileReader();
-    r.onload = async () => {
-      try { await invoke("optifine_import", { name: f.name, data: r.result }); finish(); }
-      catch (e) { toast(e, true); }
-    };
-    r.readAsDataURL(f);
+  const found = new Set();
+  const rows = items.map((it) => {
+    const st = el("span", { class: "muted small" }, "⏳ en attente");
+    const picker = el("input", { type: "file", accept: ".jar", class: "hidden" });
+    picker.addEventListener("change", () => {
+      const f = picker.files[0];
+      if (!f) return;
+      const r = new FileReader();
+      r.onload = async () => {
+        try { await invoke("manual_import", { id: it.id, name: f.name, data: r.result }); mark(it.id); }
+        catch (e) { toast(e, true); }
+      };
+      r.readAsDataURL(f);
+    });
+    it.st = st;
+    return el("div", { class: "manual-row" },
+      el("div", { class: "grow" }, el("b", {}, it.title), el("br"), st),
+      picker,
+      el("button", { class: "btn small", onclick: () => picker.click() }, "J'ai le fichier..."),
+      el("button", { class: "btn small green", onclick: () => invoke("manual_open_page", { id: it.id }) }, "Ouvrir la page"));
   });
-  const finish = () => { clearInterval(timer); closeModal(); toast("OptiFine trouvé, lancement !"); play(instId); };
-  openModal("Télécharger OptiFine", [
-    el("p", {}, "La licence d'OptiFine interdit aux launchers de le télécharger à ta place. Il te faut juste un clic :"),
-    el("ol", {}, el("li", {}, "clique sur « Ouvrir la page officielle »,"), el("li", {}, "attends quelques secondes puis clique sur « Download » sur la page,"), el("li", {}, "reviens ici : le launcher détecte le fichier tout seul et lance le jeu.")),
-    el("p", { class: "small muted" }, "Fichier attendu : " + file),
-    status, picker,
-  ], [
-    el("button", { class: "btn", onclick: () => { clearInterval(timer); closeModal(); } }, "Annuler"),
-    el("button", { class: "btn", onclick: () => picker.click() }, "J'ai déjà le fichier..."),
-    el("button", { class: "btn green", onclick: () => invoke("optifine_open_page", { file }) }, "Ouvrir la page officielle"),
-  ]);
+  const mark = (id) => {
+    found.add(id);
+    const it = items.find((x) => x.id === id);
+    if (it) { it.st.textContent = "✓ trouvé"; it.st.style.color = "var(--green-hi)"; }
+    if (found.size === items.length) { clearInterval(timer); closeModal(); toast("Tout est là, lancement !"); play(instId); }
+  };
+  openModal("Fichiers à télécharger", [
+    el("p", {}, "Ces mods interdisent aux launchers de les télécharger à ta place. Pour chacun : clique sur « Ouvrir la page », puis sur Download sur le site. Le launcher détecte les fichiers dans ton dossier Téléchargements et lance le jeu tout seul."),
+    ...rows,
+  ], [el("button", { class: "btn", onclick: () => { clearInterval(timer); closeModal(); } }, "Annuler")]);
   timer = setInterval(async () => {
     if ($("#modal-bg").classList.contains("hidden")) return clearInterval(timer);
-    if (await invoke("optifine_found", { file })) finish();
+    for (const it of items) if (!found.has(it.id) && (await invoke("manual_found", { id: it.id }))) mark(it.id);
   }, 2000);
 }
+
 
 // ---------------- Démarrage ----------------
 async function refreshState() {
@@ -830,7 +865,7 @@ async function refreshState() {
 function mockInvoke(cmd, args) {
   const now = Date.now() / 1000;
   const db = (window.__mock = window.__mock || {
-    settings: { java_path: "", max_ram: 4096, jvm_args: "-XX:+UseG1GC", width: 1280, height: 720, fullscreen: false, on_launch: "hide", game: { enabled: true, keys: {}, gui_scale: 2, toggle_sprint: true, toggle_crouch: false, auto_jump: false, french: true, render_distance: 12, max_fps: 260, vsync: false, fov: 70 } },
+    settings: { java_path: "", max_ram: 4096, jvm_args: "-XX:+UseG1GC", width: 1280, height: 720, fullscreen: false, on_launch: "hide", borderless: true, game: { enabled: true, keys: {}, gui_scale: 2, toggle_sprint: true, toggle_crouch: false, auto_jump: false, french: true, render_distance: 12, max_fps: 260, vsync: false, fov: 70 } },
     instances: [
       { id: "pvp-client", name: "PvP Client 1.8.9", loader: "pvp", mc_version: "1.8.9", loader_version: "1.8.9-11.15.1.2318-1.8.9", version_type: "release", icon: "sword", last_played: now - 3600 },
       { id: "latest-release", name: "Dernière version", loader: "vanilla", mc_version: "1.21.4", version_type: "release", icon: "grass", latest: true, last_played: now - 86400 * 3 },
