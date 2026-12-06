@@ -66,7 +66,7 @@ public class Sidebar extends HudModule {
         if (objective != null) {
             Scoreboard scoreboard = objective.getScoreboard();
             @SuppressWarnings("unchecked")
-            Collection<Score> all = scoreboard.getSortedScores(objective);
+            Collection<Score> all = scoreboard.func_96534_i(objective); // getSortedScores
             List<Score> scores = new ArrayList<Score>();
             for (Score s : all) {
                 if (s.getPlayerName() != null && !s.getPlayerName().startsWith("#")) {
