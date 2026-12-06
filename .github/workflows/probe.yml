@@ -9,9 +9,10 @@ jobs:
         with: { distribution: temurin, java-version: 17 }
       - uses: gradle/actions/setup-gradle@v4
       - run: ./gradlew build
-      - run: |
+      - shell: bash {0}
+        run: |
           find ~/.gradle/caches/essential-loom -name "*.jar" | grep -i -E "minecraft|forge" | head -30
-          J=$(find ~/.gradle/caches/essential-loom -name "*.jar" | grep -i "mapped" | grep -i forge | grep -v sources | head -1)
+          J=$(find ~/.gradle/caches/essential-loom -name "*.jar" | grep "forge/forge-mapped.jar" | head -1); M=$(find ~/.gradle/caches/essential-loom -name "minecraft-mapped.jar" | head -1); J="$J:$M"
           echo "JAR=$J"
-          for c in net.minecraft.client.renderer.ItemRenderer net.minecraft.client.renderer.EntityRenderer net.minecraft.client.gui.GuiIngame net.minecraft.client.multiplayer.PlayerControllerMP net.minecraftforge.client.event.FOVUpdateEvent net.minecraft.client.renderer.entity.layers.LayerArmorBase net.minecraftforge.fml.client.IModGuiFactory net.minecraft.client.entity.AbstractClientPlayer net.minecraft.potion.Potion net.minecraft.client.gui.inventory.GuiContainer net.minecraftforge.client.event.MouseEvent net.minecraftforge.event.entity.player.AttackEntityEvent net.minecraft.client.renderer.entity.RenderItem net.minecraft.client.gui.GuiTextField; do echo "=== $c"; javap -p -cp "$J" $c | grep -v "^  private static final\|lambda" ; done
+          for c in net.minecraftforge.client.event.FOVUpdateEvent net.minecraft.client.renderer.entity.layers.LayerArmorBase net.minecraftforge.fml.client.IModGuiFactory net.minecraft.client.entity.AbstractClientPlayer net.minecraft.potion.Potion net.minecraft.client.gui.inventory.GuiContainer net.minecraftforge.client.event.MouseEvent net.minecraftforge.event.entity.player.AttackEntityEvent net.minecraft.client.renderer.entity.RenderItem net.minecraft.client.gui.GuiTextField net.minecraftforge.client.event.RenderGameOverlayEvent net.minecraft.client.renderer.RenderHelper net.minecraft.scoreboard.ScorePlayerTeam net.minecraft.client.gui.GuiScreen net.minecraftforge.client.GuiIngameForge; do echo "=== $c"; javap -p -cp "$J" $c | grep -v "^  private static final\|lambda" ; done
           echo "=== Minecraft (filtered)"; javap -p -cp "$J" net.minecraft.client.Minecraft | grep -iE "click|mouse|gameSettings|playerController|objectMouseOver|entityRenderer|fontRenderer|ingameGUI|renderItem"
