@@ -13,6 +13,7 @@ pub const BSPKRS: &[(&str, &str, &str, &str)] = &[
     ("armorstatushud", "ArmorStatusHUD (bspkrs)", "armorstatushud", "armorstatushud"),
     ("statuseffecthud", "StatusEffectHUD (bspkrs)", "statuseffecthud", "statuseffecthud"),
     ("bspkrscore", "bspkrsCore (requis par les mods de bspkrs)", "bspkrscore", "bspkrscore"),
+    ("fullscreenwindowed", "Fullscreen Windowed (Borderless)", "fullscreen-windowed-borderless-for-minecraft", "fullscreenwindowed"),
 ];
 
 fn entry(key: &str) -> Option<&'static (&'static str, &'static str, &'static str, &'static str)> {

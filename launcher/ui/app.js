@@ -545,6 +545,7 @@ function editInstance(inst) {
       // 4. mods de bspkrs (CurseForge, téléchargement manuel)
       if (["1.7.10", "1.8", "1.8.9"].includes(mc)) {
         add({ id: "cf:armorstatushud", title: "ArmorStatusHUD (bspkrs)", description: "Durabilité de l'armure et de l'objet en main. Téléchargé depuis CurseForge au premier lancement.", keywords: "armor armure hud" }, "bspkrs");
+        if (mc === "1.7.10") add({ id: "cf:fullscreenwindowed", title: "Fullscreen Windowed (Borderless)", description: "F11 = plein écran sans bordure, tu restes en plein écran avec Alt+Tab. Téléchargé depuis CurseForge au premier lancement.", keywords: "fullscreen plein ecran alt tab alttab borderless fenetre f11" }, "CurseForge");
         add({ id: "cf:statuseffecthud", title: "StatusEffectHUD (bspkrs)", description: "Effets de potion à l'écran. Téléchargé depuis CurseForge au premier lancement.", keywords: "potion effets hud" }, "bspkrs");
       }
     }
