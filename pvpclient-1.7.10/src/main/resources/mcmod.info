@@ -1,0 +1,16 @@
+[
+  {
+    "modid": "pvpclient",
+    "name": "PvP Client 1.7.10",
+    "description": "Client PvP 1.7.10 : menu des mods (Shift droit), toggle sprint/sneak, CPS, reach, armor status, potion effects, sidebar, FOV, fullbright, low fire, plein ecran sans bordure.",
+    "version": "${version}",
+    "mcversion": "${mcversion}",
+    "url": "",
+    "updateUrl": "",
+    "authorList": ["Calliste"],
+    "credits": "",
+    "logoFile": "",
+    "screenshots": [],
+    "dependencies": []
+  }
+]
