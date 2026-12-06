@@ -1,16 +1,19 @@
 package fr.pvpclient.module;
 
 import fr.pvpclient.module.settings.BooleanSetting;
+import fr.pvpclient.module.settings.NumberSetting;
 import fr.pvpclient.util.RenderUtil;
 
 /** Un mod HUD qui affiche une simple ligne de texte (CPS, reach, sprint...). */
 public abstract class TextHudModule extends HudModule {
     private static final int PAD = 3;
     protected final BooleanSetting background;
+    protected final NumberSetting opacity;
 
     protected TextHudModule(String name, String description, boolean enabledByDefault, float x, float y) {
         super(name, description, enabledByDefault, x, y);
         background = add(new BooleanSetting("background", "Fond noir", true));
+        opacity = add(new NumberSetting("opacity", "Opacite du fond (%)", 44, 0, 100, 1));
     }
 
     /** Le texte a afficher, ou null pour rien afficher. */
@@ -46,7 +49,7 @@ public abstract class TextHudModule extends HudModule {
         }
         int w = mc.fontRenderer.getStringWidth(text);
         if (background.get()) {
-            RenderUtil.rect(0, 0, w + PAD * 2, getHeight(), 0x70000000);
+            RenderUtil.rect(0, 0, w + PAD * 2, getHeight(), backgroundColor(opacity));
             mc.fontRenderer.drawStringWithShadow(text, PAD, PAD, 0xFFFFFF);
         } else {
             mc.fontRenderer.drawStringWithShadow(text, 0, 0, 0xFFFFFF);

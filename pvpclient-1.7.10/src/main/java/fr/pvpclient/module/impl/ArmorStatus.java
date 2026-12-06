@@ -3,6 +3,7 @@ package fr.pvpclient.module.impl;
 import fr.pvpclient.module.HudModule;
 import fr.pvpclient.module.settings.BooleanSetting;
 import fr.pvpclient.module.settings.ChoiceSetting;
+import fr.pvpclient.module.settings.NumberSetting;
 import fr.pvpclient.util.RenderUtil;
 import net.minecraft.init.Items;
 import net.minecraft.item.ItemBow;
@@ -17,14 +18,21 @@ import java.util.List;
  */
 public class ArmorStatus extends HudModule {
     private static final int ROW = 17;
+    private static final int GAP = 4;
 
     private final ChoiceSetting mode;
     private final BooleanSetting showHeld;
+    private final ChoiceSetting layout;
+    private final BooleanSetting background;
+    private final NumberSetting opacity;
 
     public ArmorStatus() {
         super("Armor Status", "Durabilite de ton armure et de l'objet en main, et tes fleches avec un arc.", true, 0.005F, 0.7F);
         mode = add(new ChoiceSetting("mode", "Affichage", 0, "Valeur", "Pourcentage", "Valeur / max"));
         showHeld = add(new BooleanSetting("showHeld", "Objet en main", true));
+        layout = add(new ChoiceSetting("layout", "Disposition", 0, "Verticale", "Horizontale"));
+        background = add(new BooleanSetting("background", "Fond noir", false));
+        opacity = add(new NumberSetting("opacity", "Opacite du fond (%)", 44, 0, 100, 1));
     }
 
     /** Une ligne : un objet et son texte. */
@@ -106,27 +114,50 @@ public class ArmorStatus extends HudModule {
         return !getLines(false).isEmpty();
     }
 
+    private boolean horizontal() {
+        return layout.getIndex() == 1;
+    }
+
+    /** Largeur d'une case : l'icone (16 px) + 2 px + le texte. */
+    private int cellWidth(Line l) {
+        int w = mc.fontRenderer.getStringWidth(l.text);
+        return 18 + (w > 0 ? w : 0);
+    }
+
     @Override
     public int getWidth() {
+        List<Line> lines = getLines(true);
         int w = 0;
-        for (Line l : getLines(true)) {
-            w = Math.max(w, mc.fontRenderer.getStringWidth(l.text));
+        for (Line l : lines) {
+            w = horizontal() ? w + cellWidth(l) + GAP : Math.max(w, cellWidth(l) + 2);
         }
-        return 18 + w + 2;
+        if (horizontal() && w > 0) {
+            w -= GAP;
+        }
+        return Math.max(18, w);
     }
 
     @Override
     public int getHeight() {
-        return Math.max(1, getLines(true).size()) * ROW;
+        return horizontal() ? ROW : Math.max(1, getLines(true).size()) * ROW;
     }
 
     @Override
     public void render(boolean preview) {
+        List<Line> lines = getLines(preview);
+        if (background.get() && !lines.isEmpty()) {
+            RenderUtil.rect(-2, -1, getWidth() + 2, getHeight(), backgroundColor(opacity));
+        }
+        int x = 0;
         int y = 0;
-        for (Line l : getLines(preview)) {
-            RenderUtil.item(l.stack, 0, y);
-            mc.fontRenderer.drawStringWithShadow(l.text, 18, y + 4, l.color);
-            y += ROW;
+        for (Line l : lines) {
+            RenderUtil.item(l.stack, x, y);
+            mc.fontRenderer.drawStringWithShadow(l.text, x + 18, y + 4, l.color);
+            if (horizontal()) {
+                x += cellWidth(l) + GAP;
+            } else {
+                y += ROW;
+            }
         }
     }
 }

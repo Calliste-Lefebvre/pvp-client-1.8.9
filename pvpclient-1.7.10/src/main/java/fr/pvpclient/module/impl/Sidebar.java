@@ -3,6 +3,7 @@ package fr.pvpclient.module.impl;
 import com.google.common.collect.Lists;
 import fr.pvpclient.module.HudModule;
 import fr.pvpclient.module.settings.BooleanSetting;
+import fr.pvpclient.module.settings.NumberSetting;
 import fr.pvpclient.util.RenderUtil;
 import net.minecraft.scoreboard.Score;
 import net.minecraft.scoreboard.ScoreObjective;
@@ -22,6 +23,7 @@ public class Sidebar extends HudModule {
     private final BooleanSetting hide;
     private final BooleanSetting hideNumbers;
     private final BooleanSetting background;
+    private final NumberSetting opacity;
 
     private int lastWidth = 80;
     private int lastHeight = 50;
@@ -31,6 +33,7 @@ public class Sidebar extends HudModule {
         hide = add(new BooleanSetting("hide", "Cacher le scoreboard", false));
         hideNumbers = add(new BooleanSetting("hideNumbers", "Cacher les chiffres rouges", true));
         background = add(new BooleanSetting("background", "Fond noir", true));
+        opacity = add(new NumberSetting("opacity", "Opacite du fond (%)", 31, 0, 100, 1));
     }
 
     private ScoreObjective getObjective() {
@@ -105,8 +108,10 @@ public class Sidebar extends HudModule {
         lastHeight = height;
 
         if (background.get()) {
-            RenderUtil.rect(0, 0, width, fh + 1, 0x60000000);
-            RenderUtil.rect(0, fh + 1, width, height, 0x50000000);
+            int bg = backgroundColor(opacity);
+            RenderUtil.rect(0, 0, width, fh + 1, bg);
+            RenderUtil.rect(0, 0, width, fh + 1, 0x10000000); // titre un peu plus fonce
+            RenderUtil.rect(0, fh + 1, width, height, bg);
         }
         mc.fontRenderer.drawString(title, width / 2 - mc.fontRenderer.getStringWidth(title) / 2, 1, 0xFFFFFFFF);
         for (int i = 0; i < names.size(); i++) {
