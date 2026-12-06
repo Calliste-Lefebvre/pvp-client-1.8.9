@@ -2,6 +2,8 @@
 
 Mod Forge pour Minecraft 1.8.9, compatible OptiFine (à installer séparément, sa licence interdit de l'inclure).
 
+> Une version **Forge 1.7.10** existe aussi dans le dossier [`pvpclient-1.7.10/`](pvpclient-1.7.10/README.md) (mêmes mods sauf Old Animations, plus le plein écran sans bordure).
+
 ## Le menu des mods
 
 Appuie sur **Shift droit** en jeu (ou Échap > Mod Options > PvP Client > Config). Une fenêtre s'ouvre au milieu de l'écran, le jeu reste visible autour :
