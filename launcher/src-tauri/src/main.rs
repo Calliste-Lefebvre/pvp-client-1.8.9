@@ -6,6 +6,8 @@ mod game;
 mod java;
 mod loaders;
 mod net;
+mod optifine;
+mod options;
 mod skins;
 mod store;
 
@@ -111,6 +113,7 @@ async fn list_versions(kind: String) -> CmdResult<Value> {
         "fabric" => Ok(json!(loaders::fabric_info().await.map_err(err)?)),
         "forge" => Ok(json!(loaders::forge_info().await.map_err(err)?)),
         "iris" => loaders::iris_info().await.map_err(err),
+        "optifine" => Ok(json!(optifine::versions().await.map_err(err)?)),
         _ => Err("type inconnu".into()),
     }
 }
@@ -184,6 +187,49 @@ fn open_url(url: String) -> CmdResult<()> {
         return Err("lien refuse".into());
     }
     open::that_detached(url).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn search_mods(query: String, loader: String, mc: String) -> CmdResult<Value> {
+    loaders::search_mods(&query, &loader, &mc).await.map_err(err)
+}
+
+#[tauri::command]
+fn optifine_found(file: String) -> bool {
+    optifine::find(&file).is_some()
+}
+
+#[tauri::command]
+fn optifine_open_page(file: String) -> CmdResult<()> {
+    open::that_detached(optifine::download_page(&file)).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn optifine_import(name: String, data: String) -> CmdResult<String> {
+    use base64::Engine;
+    let raw = data.split_once(',').map(|(_, b)| b).unwrap_or(&data);
+    let bytes = base64::engine::general_purpose::STANDARD.decode(raw).map_err(|e| e.to_string())?;
+    let tmp = std::env::temp_dir().join(name.replace(['/', '\\'], "_"));
+    std::fs::write(&tmp, bytes).map_err(|e| e.to_string())?;
+    optifine::import(&tmp.to_string_lossy()).map_err(err)
+}
+
+/// Reapplique tes reglages du jeu (touches...) a toutes les installations deja lancees.
+#[tauri::command]
+async fn apply_options_all() -> CmdResult<u32> {
+    let settings = store::load_settings();
+    let mut n = 0;
+    for inst in instances() {
+        if inst.installed_id.is_empty() {
+            continue;
+        }
+        if let Ok(r) = game::resolve(&inst.installed_id).await {
+            if options::apply(&store::instance_dir(&inst.id), &settings.game, &r.base_release).is_ok() {
+                n += 1;
+            }
+        }
+    }
+    Ok(n)
 }
 
 // ---------- Comptes ----------
@@ -297,6 +343,7 @@ async fn install_instance(inst: &mut Instance, progress: &net::Progress) -> anyh
             }
             loaders::install_fabric(&inst.mc_version, &inst.loader_version).await?
         }
+        "optifine" => optifine::install_version(&inst.loader_version).await?,
         "forge" | "pvp" => {
             if inst.loader_version.is_empty() {
                 inst.loader_version = loaders::forge_info().await?.recommended.get(&inst.mc_version).cloned().unwrap_or_default();
@@ -332,6 +379,31 @@ fn install_pvp_mod(game_dir: &std::path::Path) -> anyhow::Result<()> {
     Ok(())
 }
 
+fn wanted_mods(inst: &Instance) -> Vec<String> {
+    let mut v: Vec<String> = inst.mods.iter().map(|m| if m.id.is_empty() { m.slug.clone() } else { m.id.clone() }).collect();
+    if inst.loader == "iris" {
+        v.extend(loaders::IRIS_MODS.iter().map(|s| s.to_string()));
+    }
+    v
+}
+
+async fn prepare_mods(inst: &Instance, game_dir: &std::path::Path, progress: &net::Progress) -> anyhow::Result<()> {
+    let loader = match inst.loader.as_str() {
+        "fabric" | "iris" => "fabric",
+        "forge" | "pvp" => "forge",
+        _ => return Ok(()),
+    };
+    if loader == "forge" && !inst.optifine.is_empty() {
+        optifine::install_as_mod(&inst.optifine, game_dir)?;
+    }
+    let mut wanted = wanted_mods(inst);
+    if wanted.iter().any(|m| m == "pvpclient") {
+        install_pvp_mod(game_dir)?;
+        wanted.retain(|m| m != "pvpclient");
+    }
+    loaders::ensure_mods(game_dir, &inst.mc_version, loader, &wanted, progress).await
+}
+
 fn log_tail(path: &std::path::Path) -> String {
     let s = std::fs::read_to_string(path).unwrap_or_default();
     let lines: Vec<&str> = s.lines().collect();
@@ -355,15 +427,18 @@ async fn do_launch(app: &AppHandle, id: &str) -> anyhow::Result<()> {
     if inst.loader == "pvp" {
         install_pvp_mod(&game_dir)?;
     }
-    if inst.loader == "iris" {
-        loaders::ensure_iris_mods(&game_dir, &inst.mc_version, &progress).await?;
-    }
+    prepare_mods(&inst, &game_dir, &progress).await?;
     let ram = if inst.ram > 0 { inst.ram } else { settings.max_ram };
     let prepared = game::prepare(
         game::LaunchOptions { version_id: &version_id, game_dir, account: &account, settings: &settings, ram, extra_jvm: &inst.jvm_args },
         &progress,
     )
     .await?;
+
+    if settings.game.enabled && !inst.options_applied {
+        options::apply(&prepared.game_dir, &settings.game, &prepared.release_time)?;
+        inst.options_applied = true;
+    }
 
     let log_path = store::root().join("logs").join(format!("{}.log", inst.id));
     std::fs::create_dir_all(log_path.parent().unwrap())?;
@@ -448,6 +523,14 @@ async fn selftest(dir: &str) -> anyhow::Result<String> {
         ("forge", "1.20.1".to_string(), forge.recommended.get("1.20.1").cloned().unwrap_or_default()),
     ];
     let mut failed = false;
+    match optifine::versions().await {
+        Ok(m) => report.push_str(&format!("OptiFine : {} versions de MC, 1.8.9 = {:?}\n", m.len(), m.get("1.8.9"))),
+        Err(e) => report.push_str(&format!("OptiFine : liste indisponible ({e})\n")),
+    }
+    match loaders::search_mods("", "forge", "1.8.9").await {
+        Ok(v) => report.push_str(&format!("Mods Forge 1.8.9 : {:?}\n", v.as_array().map(|a| a.iter().take(8).map(|m| m["title"].as_str().unwrap_or("").to_string()).collect::<Vec<_>>()))),
+        Err(e) => report.push_str(&format!("Recherche de mods impossible ({e})\n")),
+    }
     for (loader, mc, lv) in cases {
         let mut inst = Instance { id: format!("t-{loader}-{mc}"), loader: loader.into(), mc_version: mc.clone(), loader_version: lv, ..Default::default() };
         let r: anyhow::Result<String> = async {
@@ -467,8 +550,19 @@ async fn selftest(dir: &str) -> anyhow::Result<String> {
                 }
             }
             let out = std::process::Command::new(&p.java).arg("-version").output()?;
+            if !matches!(loader, "vanilla") {
+                let mut g = Settings::default().game;
+                g.keys.insert("key.forward".into(), store::KeyBind { code: "KeyW".into(), key: "z".into() });
+                g.keys.insert("of.key.zoom".into(), store::KeyBind { code: "KeyC".into(), key: "c".into() });
+                options::apply(&p.game_dir, &g, &p.release_time)?;
+                let o = std::fs::read_to_string(p.game_dir.join("options.txt"))?;
+                report.push_str(&format!("--- options ({}) : {}\n", p.release_time, o.lines().filter(|l| l.starts_with("key_") || l.starts_with("lang")).collect::<Vec<_>>().join(" ")));
+            }
             if loader == "iris" {
-                loaders::ensure_iris_mods(&p.game_dir, &inst.mc_version, &progress).await?;
+                let extra = vec!["lithium".to_string()];
+                let mut w = wanted_mods(&inst);
+                w.extend(extra);
+                loaders::ensure_mods(&p.game_dir, &inst.mc_version, "fabric", &w, &progress).await?;
                 let mods: Vec<String> = std::fs::read_dir(p.game_dir.join("mods"))?.filter_map(|e| e.ok()).map(|e| e.file_name().to_string_lossy().to_string()).collect();
                 report.push_str(&format!("--- mods Iris : {mods:?}\n"));
             }
@@ -537,7 +631,12 @@ fn main() {
             skin_library,
             skin_add,
             skin_remove,
-            launch
+            launch,
+            search_mods,
+            optifine_found,
+            optifine_open_page,
+            optifine_import,
+            apply_options_all
         ])
         .run(tauri::generate_context!())
         .expect("erreur au demarrage du launcher");

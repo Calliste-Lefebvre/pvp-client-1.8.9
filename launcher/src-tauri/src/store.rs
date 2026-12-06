@@ -68,6 +68,7 @@ pub struct Settings {
     /// "keep" (rester ouvert), "hide" (cacher puis revenir), "close"
     pub on_launch: String,
     pub show_snapshots: bool,
+    pub game: GameOptions,
 }
 
 impl Default for Settings {
@@ -81,6 +82,7 @@ impl Default for Settings {
             fullscreen: false,
             on_launch: "hide".into(),
             show_snapshots: false,
+            game: GameOptions::default(),
         }
     }
 }
@@ -117,6 +119,63 @@ pub struct Instance {
     pub installed_id: String,
     /// installation "latest-release" : suit toujours la derniere version
     pub latest: bool,
+    /// mods Modrinth choisis a la creation
+    pub mods: Vec<ModRef>,
+    /// fichier OptiFine a ajouter (Forge) ou a installer (type OptiFine)
+    pub optifine: String,
+    /// options du jeu deja appliquees (premier lancement)
+    pub options_applied: bool,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[serde(default)]
+pub struct ModRef {
+    pub id: String,
+    pub slug: String,
+    pub title: String,
+}
+
+/// Une touche : `code` = position physique (KeyW...), `key` = caractere (z sur AZERTY).
+#[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[serde(default)]
+pub struct KeyBind {
+    pub code: String,
+    pub key: String,
+}
+
+/// Reglages du jeu appliques a chaque nouvelle installation.
+#[derive(Serialize, Deserialize, Clone, Debug)]
+#[serde(default)]
+pub struct GameOptions {
+    pub enabled: bool,
+    pub keys: std::collections::BTreeMap<String, KeyBind>,
+    pub gui_scale: u32,
+    pub toggle_sprint: bool,
+    pub toggle_crouch: bool,
+    pub auto_jump: bool,
+    pub french: bool,
+    pub render_distance: u32,
+    pub max_fps: u32,
+    pub vsync: bool,
+    pub fov: u32,
+}
+
+impl Default for GameOptions {
+    fn default() -> Self {
+        GameOptions {
+            enabled: true,
+            keys: Default::default(),
+            gui_scale: 2,
+            toggle_sprint: true,
+            toggle_crouch: false,
+            auto_jump: false,
+            french: true,
+            render_distance: 12,
+            max_fps: 260,
+            vsync: false,
+            fov: 70,
+        }
+    }
 }
 
 pub fn instances_path() -> PathBuf {

@@ -109,12 +109,13 @@ function openModal(title, body, buttons) {
 $("#modal-bg").addEventListener("mousedown", (e) => { if (e.target.id === "modal-bg") closeModal(); });
 document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeModal(); });
 
-const LOADER_LABEL = { vanilla: "Vanilla", fabric: "Fabric", forge: "Forge", iris: "Iris & Sodium", pvp: "PvP Client" };
+const LOADER_LABEL = { vanilla: "Vanilla", optifine: "OptiFine", fabric: "Fabric", forge: "Forge", iris: "Iris & Sodium", pvp: "PvP Client" };
 function instVersionLabel(i) {
   if (i.latest) return "Dernière version" + (i.mc_version ? ` (${i.mc_version})` : "");
   if (i.loader === "vanilla") return i.mc_version;
   if (i.loader === "pvp") return "Forge 1.8.9 + PvP Client";
   if (i.loader === "iris") return `${i.mc_version} · Iris & Sodium (shaders)`;
+  if (i.loader === "optifine") return `${i.mc_version} · OptiFine ${i.loader_version.replace(/^OptiFine_[^_]+_/, "").replace(/\.jar$/, "").replace(/_/g, " ")}`;
   const lv = i.loader === "forge" ? (i.loader_version.split("-")[1] || i.loader_version) : i.loader_version;
   return `${i.mc_version} · ${LOADER_LABEL[i.loader]} ${lv || ""}`.trim();
 }
@@ -212,7 +213,9 @@ async function play(id) {
     running.add(inst.id);
     await refreshState();
   } catch (e) {
-    toast("Lancement impossible : " + e, true);
+    const m = String(e).match(/OPTIFINE_NEEDED:(\S+\.jar)/);
+    if (m) optifineNeeded(m[1], inst.id);
+    else toast("Lancement impossible : " + e, true);
   } finally {
     launching = false;
     hideProgress();
@@ -307,26 +310,30 @@ async function versions(kind) {
 
 function editInstance(inst) {
   const isNew = !inst;
-  const d = inst ? { ...inst } : { id: "", name: "", loader: "vanilla", mc_version: "", loader_version: "", version_type: "release", icon: "grass", ram: 0, jvm_args: "", latest: false };
+  const d = inst ? { ...inst, mods: [...(inst.mods || [])] } : { id: "", name: "", loader: "vanilla", mc_version: "", loader_version: "", version_type: "release", icon: "grass", ram: 0, jvm_args: "", latest: false, mods: [], optifine: "" };
   let nameTouched = !isNew;
+  let view = isNew ? "all" : d.loader;
   const filters = { release: true, snapshot: false, old: false };
 
   const name = el("input", { type: "text", placeholder: "Nom de l'installation", value: d.name });
   name.addEventListener("input", () => { nameTouched = true; d.name = name.value; });
+  const markIcon = () => icons.querySelectorAll("canvas").forEach((c, i) => c.classList.toggle("on", Object.keys(ICONS)[i] === d.icon));
   const icons = el("div", { class: "icons" }, ...Object.keys(ICONS).map((k) => {
     const c = iconCanvas(k, k === d.icon ? "on" : "");
-    c.addEventListener("click", () => { d.icon = k; icons.querySelectorAll("canvas").forEach((x) => x.classList.toggle("on", x === c)); });
+    c.addEventListener("click", () => { d.icon = k; markIcon(); });
     return c;
   }));
-  const markIcon = () => icons.querySelectorAll("canvas").forEach((c, i) => c.classList.toggle("on", Object.keys(ICONS)[i] === d.icon));
-  const loaders = ["vanilla", "iris", "fabric", "forge"].concat(state.hasPvpMod ? ["pvp"] : []);
-  const seg = el("div", { class: "seg" }, ...loaders.map((l) => el("button", { class: l === d.loader ? "on" : "", onclick: () => setLoader(l) }, LOADER_LABEL[l])));
+  const views = ["all", "vanilla", "optifine", "iris", "fabric", "forge"].concat(state.hasPvpMod ? ["pvp"] : []);
+  const VIEW_LABEL = { ...LOADER_LABEL, all: "Tous", optifine: "OptiFine" };
+  const seg = el("div", { class: "seg" }, ...views.map((l) => el("button", { onclick: () => setView(l) }, VIEW_LABEL[l])));
   const search = el("input", { type: "search", placeholder: "Rechercher une version (ex : 1.8.9)" });
   const fbox = el("div", { class: "row" });
-  const vlist = el("div", { class: "vlist" }, el("p", { class: "muted", style: "padding:10px" }, "Chargement des versions..."));
+  const info = el("p", { class: "muted small", style: "margin:0" });
+  const vlist = el("div", { class: "vlist" });
   const loaderSel = el("select");
-  const loaderRow = el("label", { class: "field" }, "Version du loader", loaderSel);
-  const ram = el("input", { type: "number", min: 0, step: 512, value: d.ram || "" , placeholder: "défaut" });
+  const loaderRow = el("label", { class: "field" }, "", loaderSel);
+  const modsBox = el("div", { class: "field" });
+  const ram = el("input", { type: "number", min: 0, step: 512, value: d.ram || "", placeholder: "défaut" });
   const jvm = el("input", { type: "text", value: d.jvm_args, placeholder: "ex : -Dfml.ignoreInvalidMinecraftCertificates=true" });
 
   ["release", "snapshot", "old"].forEach((k) => {
@@ -336,115 +343,200 @@ function editInstance(inst) {
     fbox.append(el("label", { class: "check" }, cb, { release: "Versions officielles", snapshot: "Snapshots", old: "Anciennes (beta/alpha)" }[k]));
   });
   search.addEventListener("input", () => drawList());
-  loaderSel.addEventListener("change", () => { d.loader_version = loaderSel.value; autoName(); });
+  loaderSel.addEventListener("change", () => { d.loader_version = loaderSel.value; autoName(); drawList(); });
+
+  const INFO = {
+    all: "Tape une version (ex : 1.8.9) pour voir tout ce qui existe pour elle : vanilla, OptiFine, Iris, Fabric, Forge...",
+    vanilla: "Minecraft sans mods.",
+    optifine: "OptiFine seul (sans Forge), comme avec son installateur. Sa licence interdit de le télécharger à ta place : au premier lancement, le launcher ouvre la page officielle, tu cliques sur Download, et il fait le reste tout seul.",
+    iris: "Fabric + Sodium (FPS) + Iris (shaders), installés et mis à jour tout seuls. Mets tes shaders dans le dossier shaderpacks.",
+    fabric: "Loader léger, idéal pour les versions récentes et les mods d'optimisation.",
+    forge: "Le loader classique (1.7.10, 1.8.9, 1.12.2...). Tu peux ajouter OptiFine et des mods en dessous.",
+    pvp: "Minecraft 1.8.9 + Forge + ton mod PvP Client (Old Animations, Toggle Sprint, CPS...).",
+  };
 
   function autoName() {
     if (nameTouched) return;
     if (d.loader === "pvp") d.name = "PvP Client 1.8.9";
     else if (d.latest) d.name = "Dernière version";
+    else if (d.loader === "optifine") d.name = `OptiFine ${d.mc_version}`;
     else if (d.mc_version) d.name = d.loader === "vanilla" ? d.mc_version : `${LOADER_LABEL[d.loader]} ${d.mc_version}`;
     name.value = d.name;
   }
 
   let vanilla = null;
-  async function setLoader(l) {
-    d.loader = l;
-    seg.querySelectorAll("button").forEach((b, i) => b.classList.toggle("on", loaders[i] === l));
-    if (l !== "vanilla") d.latest = false;
-    if (l === "pvp") {
-      d.mc_version = "1.8.9"; d.loader_version = "1.8.9-11.15.1.2318-1.8.9"; d.version_type = "release";
-      if (isNew && d.icon === "grass") d.icon = "sword";
-      markIcon();
-      search.classList.add("hidden"); fbox.classList.add("hidden"); loaderRow.classList.add("hidden");
-      vlist.replaceChildren(el("div", { style: "padding:14px;line-height:1.6" },
-        el("b", {}, "Minecraft 1.8.9 + Forge + ton mod PvP Client"), el("br"),
-        "Old Animations (1.7), Toggle Sprint, CPS, Armor Status, Potion Effects...", el("br"),
-        el("span", { class: "muted" }, "Pour OptiFine : télécharge OptiFine 1.8.9 HD U M5 et mets-le dans le dossier mods de l'installation (bouton Dossier).")));
-      autoName();
-      return;
-    }
-    search.classList.remove("hidden"); fbox.classList.remove("hidden");
-    loaderRow.classList.toggle("hidden", l === "vanilla" || l === "iris");
-    if (l === "iris" && isNew && d.icon === "grass") d.icon = "diamond";
-    markIcon();
+  const need = { all: ["optifine", "iris", "fabric", "forge"], vanilla: [], optifine: ["optifine"], iris: ["iris"], fabric: ["fabric"], forge: ["forge", "optifine"], pvp: ["optifine"] };
+  async function setView(v) {
+    view = v;
+    seg.querySelectorAll("button").forEach((b, i) => b.classList.toggle("on", views[i] === v));
+    info.textContent = INFO[v];
+    if (v !== "all") setLoader(v, false);
+    const pvp = v === "pvp";
+    search.classList.toggle("hidden", pvp); fbox.classList.toggle("hidden", pvp); vlist.classList.toggle("hidden", pvp);
     vlist.replaceChildren(el("p", { class: "muted", style: "padding:10px" }, "Chargement des versions..."));
     try {
       vanilla = vanilla || (await versions("vanilla"));
-      if (l !== "vanilla") await versions(l);
-      if (d.loader === l) drawList();
+      await Promise.all(need[v].map((k) => versions(k).catch(() => null)));
+      if (view === v) drawList();
     } catch (e) {
       vlist.replaceChildren(el("p", { class: "muted", style: "padding:10px" }, "Impossible de charger les versions : " + e));
     }
   }
 
-  function typeOf(id) {
-    const v = vanilla && vanilla.versions.find((x) => x.id === id);
-    return v ? v.type : "snapshot";
-  }
-
-  function drawList() {
-    const q = search.value.trim().toLowerCase();
-    let items;
-    if (d.loader === "vanilla") items = vanilla.versions.map((v) => ({ id: v.id, type: v.type, date: v.date }));
-    else {
-      const info = versionCache[d.loader];
-      items = info.game_versions.map((id) => {
-        const v = vanilla.versions.find((x) => x.id === id);
-        return { id, type: v ? v.type : "snapshot", date: v ? v.date : "" };
-      });
-    }
-    items = items.filter((v) => {
-      if (q && !v.id.toLowerCase().includes(q)) return false;
-      if (v.type === "release") return filters.release;
-      if (v.type === "snapshot") return filters.snapshot;
-      return filters.old;
-    });
-    const rows = [];
-    if (d.loader === "iris") {
-      rows.push(el("div", { class: "vitem", style: "cursor:default;color:var(--muted);font-size:12px" },
-        "Fabric + Sodium (FPS) + Iris (shaders) installés et mis à jour tout seuls. Mets tes shaders dans le dossier shaderpacks."));
-    }
-    if (d.loader === "vanilla" && !q) {
-      rows.push(el("div", { class: "vitem" + (d.latest ? " on" : ""), onclick: () => pick(null) },
-        el("span", {}, el("b", {}, "Dernière version"), el("span", { class: "badge" }, vanilla.latest)), el("span", { class: "d" }, "toujours à jour")));
-    }
-    for (const v of items.slice(0, 400)) {
-      rows.push(el("div", { class: "vitem" + (!d.latest && d.mc_version === v.id ? " on" : ""), onclick: () => pick(v) },
-        el("span", {}, v.id, v.type !== "release" ? el("span", { class: "badge " + (v.type === "snapshot" ? "snapshot" : "") }, v.type === "snapshot" ? "Snapshot" : v.type.replace("old_", "")) : null),
-        el("span", { class: "d" }, v.date)));
-    }
-    vlist.replaceChildren(...(rows.length ? rows : [el("p", { class: "muted", style: "padding:10px" }, "Aucune version avec ces filtres.")]));
-    const on = vlist.querySelector(".on");
-    if (on) on.scrollIntoView({ block: "nearest" });
-    fillLoaderVersions();
-  }
-
-  function pick(v) {
-    if (!v) { d.latest = true; d.mc_version = vanilla.latest; d.version_type = "release"; }
-    else { d.latest = false; d.mc_version = v.id; d.version_type = v.type; }
-    d.loader_version = "";
-    drawList();
+  function setLoader(l, keepVersion = true) {
+    if (d.loader !== l) { d.loader_version = ""; if (!keepVersion && l !== "vanilla") d.latest = false; }
+    d.loader = l;
+    if (l !== "vanilla") d.latest = false;
+    if (l === "pvp") { d.mc_version = "1.8.9"; d.loader_version = "1.8.9-11.15.1.2318-1.8.9"; d.version_type = "release"; }
+    if (isNew && ["grass", "sword", "diamond", "ember"].includes(d.icon)) d.icon = { pvp: "sword", iris: "diamond", optifine: "ember" }[l] || "grass";
+    markIcon();
     autoName();
   }
 
+  const typeOf = (id) => { const v = vanilla && vanilla.versions.find((x) => x.id === id); return v ? v.type : "snapshot"; };
+  const dateOf = (id) => { const v = vanilla && vanilla.versions.find((x) => x.id === id); return v ? v.date : ""; };
+  const passes = (id, q) => {
+    if (q && !id.toLowerCase().includes(q)) return false;
+    const t = typeOf(id);
+    return t === "release" ? filters.release : t === "snapshot" ? filters.snapshot : filters.old;
+  };
+  function gameVersionsFor(l) {
+    const c = versionCache[l];
+    if (l === "vanilla") return vanilla.versions.map((v) => v.id);
+    if (!c) return [];
+    if (l === "optifine") return vanilla.versions.map((v) => v.id).filter((id) => c[id]);
+    return c.game_versions;
+  }
+  const short = (l, v) => (l === "forge" ? v.split("-")[1] || v : l === "optifine" ? v.replace(/^OptiFine_[^_]+_/, "").replace(/\.jar$/, "").replace(/_/g, " ") : v);
+  function loaderVersions(l, mc) {
+    const c = versionCache[l];
+    if (!c) return { list: [], rec: "" };
+    if (l === "optifine") return { list: c[mc] || [], rec: (c[mc] || [])[0] };
+    if (l === "fabric") return { list: c.loader_versions["*"], rec: c.recommended["*"] };
+    if (l === "forge") return { list: c.loader_versions[mc] || [], rec: c.recommended[mc] };
+    return { list: [], rec: "" };
+  }
+
+  function row(label, sub, on, click, badge) {
+    return el("div", { class: "vitem" + (on ? " on" : ""), onclick: click },
+      el("span", {}, label, badge ? el("span", { class: "badge " + badge[1] }, badge[0]) : null), el("span", { class: "d" }, sub));
+  }
+
+  function drawList() {
+    if (view === "pvp") { drawMods(); return; }
+    const q = search.value.trim().toLowerCase();
+    const rows = [];
+    if (view === "all") {
+      if (!q) {
+        rows.push(el("p", { class: "muted", style: "padding:10px" }, "Tape une version dans la recherche (ex : 1.8.9, 1.20.1, 1.21)."));
+      } else {
+        for (const id of vanilla.versions.map((v) => v.id).filter((id) => passes(id, q)).slice(0, 12)) {
+          rows.push(el("div", { class: "vgroup" }, id, el("span", { class: "d" }, dateOf(id))));
+          const pick = (l, lv) => () => { setLoader(l); d.mc_version = id; d.version_type = typeOf(id); d.loader_version = lv; d.latest = false; autoName(); drawList(); };
+          const is = (l, lv) => d.loader === l && d.mc_version === id && (lv === undefined || d.loader_version === lv);
+          rows.push(row("Vanilla", "", is("vanilla"), pick("vanilla", "")));
+          if (id === "1.8.9" && state.hasPvpMod) rows.push(row("PvP Client", "Forge + ton mod", is("pvp"), pick("pvp", "1.8.9-11.15.1.2318-1.8.9"), ["PvP", "pvp"]));
+          for (const f of loaderVersions("optifine", id).list) rows.push(row("OptiFine " + short("optifine", f), "sans Forge", is("optifine", f), pick("optifine", f), ["OptiFine", "optifine"]));
+          if ((versionCache.iris?.game_versions || []).includes(id)) rows.push(row("Iris & Sodium", "shaders + FPS", is("iris"), pick("iris", ""), ["Iris", "iris"]));
+          if ((versionCache.fabric?.game_versions || []).includes(id)) { const r = loaderVersions("fabric", id).rec; rows.push(row("Fabric " + r, "conseillée", is("fabric"), pick("fabric", r), ["Fabric", "fabric"])); }
+          const fg = loaderVersions("forge", id);
+          for (const f of fg.list.slice(0, 15)) rows.push(row("Forge " + short("forge", f), f === fg.rec ? "★ conseillée" : "", is("forge", f), pick("forge", f), ["Forge", "forge"]));
+          if (fg.list.length > 15) rows.push(el("div", { class: "vitem d" }, `+ ${fg.list.length - 15} autres versions de Forge dans l'onglet Forge`));
+        }
+        if (rows.length === 0) rows.push(el("p", { class: "muted", style: "padding:10px" }, "Aucune version ne correspond."));
+      }
+    } else {
+      if (view === "vanilla" && !q) rows.push(row(el("b", {}, "Dernière version"), "toujours à jour", d.latest, () => { d.latest = true; d.mc_version = vanilla.latest; d.version_type = "release"; autoName(); drawList(); }, [vanilla.latest, ""]));
+      for (const id of gameVersionsFor(view).filter((id) => passes(id, q)).slice(0, 400)) {
+        const t = typeOf(id);
+        rows.push(row(id, dateOf(id), !d.latest && d.mc_version === id, () => {
+          d.latest = false; d.mc_version = id; d.version_type = t; d.loader_version = ""; autoName(); drawList();
+        }, t !== "release" ? [t === "snapshot" ? "Snapshot" : t.replace("old_", ""), t === "snapshot" ? "snapshot" : ""] : null));
+      }
+      if (!rows.length) rows.push(el("p", { class: "muted", style: "padding:10px" }, "Aucune version avec ces filtres."));
+    }
+    vlist.replaceChildren(...rows);
+    const on = vlist.querySelector(".on");
+    if (on) on.scrollIntoView({ block: "nearest" });
+    fillLoaderVersions();
+    drawMods();
+  }
+
   function fillLoaderVersions() {
-    if (d.loader === "vanilla" || d.loader === "pvp" || d.loader === "iris") return;
-    const info = versionCache[d.loader];
-    const key = d.loader === "fabric" ? "*" : d.mc_version;
-    const list = (info.loader_versions[key] || []).slice(0, 80);
-    const rec = info.recommended[key];
-    loaderSel.replaceChildren(...list.map((v) => el("option", { value: v }, (d.loader === "forge" ? v.split("-")[1] || v : v) + (v === rec ? "  ★ conseillée" : ""))));
-    if (!list.length) loaderSel.append(el("option", { value: "" }, d.mc_version ? "Aucune version pour " + d.mc_version : "Choisis d'abord une version"));
+    const show = ["fabric", "forge", "optifine"].includes(d.loader) && view !== "all";
+    loaderRow.classList.toggle("hidden", !show);
+    if (!show) return;
+    loaderRow.firstChild.textContent = d.loader === "optifine" ? "Édition d'OptiFine" : "Version de " + LOADER_LABEL[d.loader];
+    const { list, rec } = loaderVersions(d.loader, d.mc_version);
+    loaderSel.replaceChildren(...list.slice(0, 80).map((v) => el("option", { value: v }, short(d.loader, v) + (v === rec ? "  ★ conseillée" : ""))));
+    if (!list.length) loaderSel.append(el("option", { value: "" }, d.mc_version ? "Rien pour " + d.mc_version : "Choisis d'abord une version"));
     if (!d.loader_version || !list.includes(d.loader_version)) d.loader_version = rec || list[0] || "";
     loaderSel.value = d.loader_version;
   }
+
+  // ---- choix des mods ----
+  let modQuery = "", modTimer = null, modKey = "";
+  const modSearch = el("input", { type: "search", placeholder: "Chercher un mod (ex : lithium, patcher...)" });
+  const modList = el("div", { class: "vlist", style: "height:200px" });
+  const chips = el("div", { class: "chips" });
+  modSearch.addEventListener("input", () => { clearTimeout(modTimer); modTimer = setTimeout(() => { modQuery = modSearch.value; modKey = ""; drawMods(); }, 300); });
+  const hasMod = (m) => d.mods.some((x) => x.id === m.id);
+  const toggleMod = (m) => { if (hasMod(m)) d.mods = d.mods.filter((x) => x.id !== m.id); else d.mods.push({ id: m.id, slug: m.slug, title: m.title }); drawChips(); drawModRows(); };
+  let lastHits = [];
+  function drawChips() {
+    const fixed = d.loader === "iris" ? ["Sodium", "Iris"] : [];
+    chips.replaceChildren(
+      ...fixed.map((t) => el("span", { class: "chip fixed" }, t + " (inclus)")),
+      ...(d.optifine ? [el("span", { class: "chip" }, "OptiFine " + short("optifine", d.optifine), el("b", { onclick: () => { d.optifine = ""; drawChips(); drawModRows(); } }, " ✕"))] : []),
+      ...d.mods.map((m) => el("span", { class: "chip" }, m.title, el("b", { onclick: () => toggleMod(m) }, " ✕"))),
+      ...(fixed.length || d.optifine || d.mods.length ? [] : [el("span", { class: "muted small" }, "Aucun mod choisi.")]),
+    );
+  }
+  function modRow(m, checked, onclick, extra) {
+    return el("div", { class: "modrow", onclick },
+      el("input", { type: "checkbox", checked: checked || false }),
+      m.icon ? el("img", { src: m.icon, loading: "lazy" }) : el("div", { class: "noicon" }),
+      el("div", { class: "grow" }, el("b", {}, m.title), extra ? el("span", { class: "badge" }, extra) : null, el("div", { class: "muted small" }, m.description || "")));
+  }
+  function drawModRows() {
+    const rows = [];
+    const mc = d.mc_version;
+    if (["forge", "pvp"].includes(d.loader)) {
+      const of = loaderVersions("optifine", mc);
+      if (of.rec) rows.push(modRow({ title: "OptiFine", description: "FPS, zoom (touche C), shaders, textures HD. Téléchargé depuis le site officiel au premier lancement." }, !!d.optifine, () => { d.optifine = d.optifine ? "" : of.rec; drawChips(); drawModRows(); }, short("optifine", of.rec)));
+      if (mc === "1.8.9" && state.hasPvpMod && d.loader === "forge") {
+        const pvp = { id: "pvpclient", slug: "pvpclient", title: "PvP Client" };
+        rows.push(modRow({ ...pvp, description: "Ton mod : Old Animations 1.7, Toggle Sprint, CPS, Reach Display, Armor Status..." }, hasMod(pvp), () => toggleMod(pvp), "ton mod"));
+      }
+    }
+    for (const m of lastHits) {
+      if (d.loader === "iris" && ["sodium", "iris"].includes(m.slug)) continue;
+      rows.push(modRow(m, hasMod(m), () => toggleMod(m), m.downloads ? fmtDl(m.downloads) : null));
+    }
+    modList.replaceChildren(...(rows.length ? rows : [el("p", { class: "muted", style: "padding:10px" }, "Aucun mod trouvé pour cette version.")]));
+  }
+  async function drawMods() {
+    const modLoader = { fabric: "fabric", iris: "fabric", forge: "forge", pvp: "forge" }[d.loader];
+    modsBox.classList.toggle("hidden", !modLoader || !d.mc_version);
+    if (!modLoader || !d.mc_version) return;
+    drawChips();
+    const key = modLoader + d.mc_version + "|" + modQuery;
+    if (key === modKey) return drawModRows();
+    modKey = key;
+    modList.replaceChildren(el("p", { class: "muted", style: "padding:10px" }, "Recherche des mods..."));
+    try {
+      const hits = await invoke("search_mods", { query: modQuery, loader: modLoader, mc: d.mc_version });
+      if (modKey === key) { lastHits = hits || []; drawModRows(); }
+    } catch (e) { lastHits = []; drawModRows(); }
+  }
+  modsBox.append(el("span", {}, "Mods à ajouter (les plus connus d'abord)"), chips, modSearch, modList);
 
   const save = el("button", { class: "btn green", onclick: async () => {
     d.name = name.value.trim() || d.name || d.mc_version;
     d.ram = parseInt(ram.value) || 0;
     d.jvm_args = jvm.value.trim();
     if (!d.mc_version && !d.latest) return toast("Choisis une version", true);
-    if ((d.loader === "forge" || d.loader === "fabric") && !d.loader_version) return toast("Aucune version de " + LOADER_LABEL[d.loader] + " pour " + d.mc_version, true);
+    if (["forge", "fabric", "optifine"].includes(d.loader) && !d.loader_version) return toast("Aucune version de " + VIEW_LABEL[d.loader] + " pour " + d.mc_version, true);
     if (!d.name) return toast("Donne un nom à l'installation", true);
     try {
       const saved = await invoke("save_instance", { instance: d });
@@ -459,15 +551,17 @@ function editInstance(inst) {
     el("label", { class: "field" }, "Nom", name),
     el("label", { class: "field" }, "Icône", icons),
     el("label", { class: "field" }, "Type", seg),
-    fbox, search, vlist, loaderRow,
+    info, fbox, search, vlist, loaderRow, modsBox,
     el("details", {}, el("summary", {}, "Options avancées"),
       el("div", { class: "body", style: "padding:10px 0 0" },
         el("label", { class: "field" }, "Mémoire (Mo, vide = paramètres généraux)", ram),
         el("label", { class: "field" }, "Arguments JVM en plus", jvm))),
   ], [el("button", { class: "btn", onclick: closeModal }, "Annuler"), save]);
-  if (d.latest && vanilla) d.mc_version = vanilla.latest;
-  setLoader(d.loader);
+  if (!isNew && d.mc_version) search.value = "";
+  setView(view);
 }
+const fmtDl = (n) => (n >= 1e6 ? (n / 1e6).toFixed(n >= 1e7 ? 0 : 1) + " M" : n >= 1e3 ? Math.round(n / 1e3) + " k" : n) + " téléch.";
+
 
 // ---------------- SKINS ----------------
 async function renderSkins() {
@@ -610,6 +704,110 @@ function bindSettings() {
 }
 $("#open-root").addEventListener("click", () => invoke("open_folder", { kind: "root" }));
 
+// ---------------- Options du jeu + touches ----------------
+const KEYS = [
+  ["Déplacements", [["key.forward", "Avancer", "KeyW"], ["key.left", "Gauche", "KeyA"], ["key.back", "Reculer", "KeyS"], ["key.right", "Droite", "KeyD"], ["key.jump", "Sauter", "Space"], ["key.sneak", "S'accroupir", "ShiftLeft"], ["key.sprint", "Courir", "ControlLeft"]]],
+  ["Actions", [["key.attack", "Attaquer / casser", "Mouse0"], ["key.use", "Utiliser / poser", "Mouse2"], ["key.pickItem", "Choisir le bloc", "Mouse1"], ["key.drop", "Jeter l'objet", "KeyQ"], ["key.inventory", "Inventaire", "KeyE"], ["key.swapOffhand", "Changer de main", "KeyF", "1.9"]]],
+  ["Interface", [["key.chat", "Chat", "KeyT"], ["key.command", "Commande", "Slash"], ["key.playerlist", "Liste des joueurs", "Tab"], ["key.screenshot", "Capture d'écran", "F2"], ["key.togglePerspective", "Changer de vue", "F5"], ["key.fullscreen", "Plein écran", "F11"], ["key.advancements", "Progrès", "KeyL", "1.12"], ["key.socialInteractions", "Interactions sociales", "KeyP", "1.16"], ["key.saveToolbarActivator", "Sauver la barre (créatif)", "KeyC", "1.12"], ["key.loadToolbarActivator", "Charger la barre (créatif)", "KeyX", "1.12"]]],
+  ["Barre d'objets", [1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => ["key.hotbar." + n, "Emplacement " + n, "Digit" + n])],
+  ["OptiFine", [["of.key.zoom", "Zoom", "KeyC"]]],
+];
+let layoutMap = null;
+const charOf = (code) => {
+  if (layoutMap && layoutMap.get(code)) return layoutMap.get(code);
+  const m = code.match(/^Key([A-Z])$/) || code.match(/^Digit(\d)$/);
+  return m ? m[1].toLowerCase() : "";
+};
+const NAMES = { Mouse0: "Clic gauche", Mouse2: "Clic droit", Mouse1: "Clic molette", Mouse3: "Souris 4", Mouse4: "Souris 5", Space: "Espace", ShiftLeft: "Maj gauche", ShiftRight: "Maj droite", ControlLeft: "Ctrl gauche", ControlRight: "Ctrl droit", AltLeft: "Alt", AltRight: "Alt Gr", Tab: "Tab", Enter: "Entrée", Backspace: "Retour", CapsLock: "Verr. Maj", ArrowUp: "Haut", ArrowDown: "Bas", ArrowLeft: "Gauche", ArrowRight: "Droite", None: "Aucune" };
+const keyLabel = (k) => (!k ? "—" : NAMES[k.code] || (/^F\d+$/.test(k.code) ? k.code : /^Numpad/.test(k.code) ? "Pavé " + k.code.slice(6) : (k.key || k.code).toUpperCase()));
+const defaultKeys = () => Object.fromEntries(KEYS.flatMap(([, l]) => l).map(([id, , code]) => [id, { code, key: charOf(code) }]));
+
+function bindGameOptions() {
+  const g = state.settings.game;
+  const save = () => invoke("save_settings", { settings: state.settings }).catch((e) => toast(e, true));
+  const chk = (id, k) => { $(id).checked = g[k]; $(id).onchange = (e) => { g[k] = e.target.checked; save(); }; };
+  chk("#g-enabled", "enabled"); chk("#g-sprint", "toggle_sprint"); chk("#g-crouch", "toggle_crouch"); chk("#g-autojump", "auto_jump"); chk("#g-vsync", "vsync");
+  $("#g-gui").value = g.gui_scale; $("#g-gui").onchange = (e) => { g.gui_scale = +e.target.value; save(); };
+  $("#g-lang").value = g.french ? "1" : "0"; $("#g-lang").onchange = (e) => { g.french = e.target.value === "1"; save(); };
+  const slider = (id, k, fmt = (v) => v) => {
+    const s = $(id), l = $(id + "-l");
+    s.value = g[k]; l.textContent = fmt(g[k]);
+    s.oninput = () => { g[k] = +s.value; l.textContent = fmt(g[k]); };
+    s.onchange = save;
+  };
+  slider("#g-rd", "render_distance"); slider("#g-fps", "max_fps", (v) => (v >= 260 ? "Illimité" : v)); slider("#g-fov", "fov", (v) => (v === 70 ? "70 (normal)" : v === 110 ? "110 (Quake Pro)" : v));
+  if (!g.keys || !Object.keys(g.keys).length) { g.keys = defaultKeys(); save(); }
+  renderKeys();
+}
+function renderKeys() {
+  const g = state.settings.game;
+  const box = $("#keys");
+  box.replaceChildren();
+  for (const [title, list] of KEYS) {
+    box.append(el("h4", {}, title));
+    for (const [id, label, , since] of list) {
+      const btn = el("button", { class: "keybtn" }, keyLabel(g.keys[id]));
+      btn.addEventListener("click", (e) => { e.stopPropagation(); captureKey(id, btn); });
+      box.append(el("div", { class: "keyrow" }, el("span", {}, label, since ? el("span", { class: "since" }, since + "+") : null), btn));
+    }
+  }
+}
+function captureKey(id, btn) {
+  btn.classList.add("wait");
+  btn.textContent = "Appuie...";
+  const done = (bind) => {
+    window.removeEventListener("keydown", onKey, true);
+    window.removeEventListener("mousedown", onMouse, true);
+    if (bind) { state.settings.game.keys[id] = bind; invoke("save_settings", { settings: state.settings }); }
+    renderKeys();
+  };
+  const onKey = (e) => {
+    e.preventDefault(); e.stopPropagation();
+    if (e.code === "Escape") return done(null);
+    done({ code: e.code, key: e.key.length === 1 ? e.key.toLowerCase() : "" });
+  };
+  const onMouse = (e) => { e.preventDefault(); e.stopPropagation(); done({ code: "Mouse" + e.button, key: "" }); };
+  window.addEventListener("keydown", onKey, true);
+  setTimeout(() => window.addEventListener("mousedown", onMouse, true), 50);
+}
+$("#keys-reset").addEventListener("click", () => { state.settings.game.keys = defaultKeys(); invoke("save_settings", { settings: state.settings }); renderKeys(); toast("Touches remises par défaut"); });
+$("#keys-apply").addEventListener("click", async () => {
+  try { const n = await invoke("apply_options_all"); toast(`Réglages appliqués à ${n} installation(s). Les autres les recevront au premier lancement.`); }
+  catch (e) { toast(e, true); }
+});
+
+// ---------------- OptiFine à télécharger ----------------
+function optifineNeeded(file, instId) {
+  let timer = null;
+  const status = el("p", { class: "muted" }, "En attente du fichier dans ton dossier Téléchargements...");
+  const picker = el("input", { type: "file", accept: ".jar", class: "hidden" });
+  picker.addEventListener("change", () => {
+    const f = picker.files[0];
+    if (!f) return;
+    const r = new FileReader();
+    r.onload = async () => {
+      try { await invoke("optifine_import", { name: f.name, data: r.result }); finish(); }
+      catch (e) { toast(e, true); }
+    };
+    r.readAsDataURL(f);
+  });
+  const finish = () => { clearInterval(timer); closeModal(); toast("OptiFine trouvé, lancement !"); play(instId); };
+  openModal("Télécharger OptiFine", [
+    el("p", {}, "La licence d'OptiFine interdit aux launchers de le télécharger à ta place. Il te faut juste un clic :"),
+    el("ol", {}, el("li", {}, "clique sur « Ouvrir la page officielle »,"), el("li", {}, "attends quelques secondes puis clique sur « Download » sur la page,"), el("li", {}, "reviens ici : le launcher détecte le fichier tout seul et lance le jeu.")),
+    el("p", { class: "small muted" }, "Fichier attendu : " + file),
+    status, picker,
+  ], [
+    el("button", { class: "btn", onclick: () => { clearInterval(timer); closeModal(); } }, "Annuler"),
+    el("button", { class: "btn", onclick: () => picker.click() }, "J'ai déjà le fichier..."),
+    el("button", { class: "btn green", onclick: () => invoke("optifine_open_page", { file }) }, "Ouvrir la page officielle"),
+  ]);
+  timer = setInterval(async () => {
+    if ($("#modal-bg").classList.contains("hidden")) return clearInterval(timer);
+    if (await invoke("optifine_found", { file })) finish();
+  }, 2000);
+}
+
 // ---------------- Démarrage ----------------
 async function refreshState() {
   state = await invoke("get_state");
@@ -619,7 +817,9 @@ async function refreshState() {
 (async function init() {
   renderShortcuts();
   await refreshState();
+  if (navigator.keyboard && navigator.keyboard.getLayoutMap) layoutMap = await navigator.keyboard.getLayoutMap().catch(() => null);
   bindSettings();
+  bindGameOptions();
   renderAccount();
   if (activeAccount()) loadProfile();
   // précharge la liste des versions en arrière-plan (création d'installation instantanée)
@@ -630,7 +830,7 @@ async function refreshState() {
 function mockInvoke(cmd, args) {
   const now = Date.now() / 1000;
   const db = (window.__mock = window.__mock || {
-    settings: { java_path: "", max_ram: 4096, jvm_args: "-XX:+UseG1GC", width: 1280, height: 720, fullscreen: false, on_launch: "hide" },
+    settings: { java_path: "", max_ram: 4096, jvm_args: "-XX:+UseG1GC", width: 1280, height: 720, fullscreen: false, on_launch: "hide", game: { enabled: true, keys: {}, gui_scale: 2, toggle_sprint: true, toggle_crouch: false, auto_jump: false, french: true, render_distance: 12, max_fps: 260, vsync: false, fov: 70 } },
     instances: [
       { id: "pvp-client", name: "PvP Client 1.8.9", loader: "pvp", mc_version: "1.8.9", loader_version: "1.8.9-11.15.1.2318-1.8.9", version_type: "release", icon: "sword", last_played: now - 3600 },
       { id: "latest-release", name: "Dernière version", loader: "vanilla", mc_version: "1.21.4", version_type: "release", icon: "grass", latest: true, last_played: now - 86400 * 3 },
@@ -643,9 +843,11 @@ function mockInvoke(cmd, args) {
     get_state: () => ({ ...db, hasPvpMod: true, version: "1.0.0", root: "C:\\Users\\toi\\AppData\\Roaming\\.emberlauncher" }),
     list_versions: () => args.kind === "vanilla" ? { versions: vs, latest: "1.21.4" }
       : args.kind === "iris" ? { game_versions: ["1.21.4", "1.20.1"] }
+      : args.kind === "optifine" ? { "1.8.9": ["OptiFine_1.8.9_HD_U_M5.jar", "OptiFine_1.8.9_HD_U_L5.jar"], "1.20.1": ["OptiFine_1.20.1_HD_U_I6.jar"] }
       : args.kind === "fabric" ? { game_versions: ["1.21.4", "24w46a", "1.20.1"], loader_versions: { "*": ["0.16.9", "0.16.8"] }, recommended: { "*": "0.16.9" } }
       : { game_versions: ["1.21.4", "1.20.1", "1.8.9"], loader_versions: { "1.20.1": ["1.20.1-47.3.0", "1.20.1-47.2.0"], "1.8.9": ["1.8.9-11.15.1.2318-1.8.9"], "1.21.4": ["1.21.4-54.0.12"] }, recommended: { "1.20.1": "1.20.1-47.3.0", "1.8.9": "1.8.9-11.15.1.2318-1.8.9", "1.21.4": "1.21.4-54.0.12" } },
     skin_library: () => [],
+    search_mods: () => [{ id: "a", slug: "patcher", title: "Patcher", description: "Corrige des bugs et améliore les FPS", downloads: 2400000 }, { id: "b", slug: "lithium", title: "Lithium", description: "Optimise le serveur intégré", downloads: 30000000 }],
     skin_profile: () => ({ name: "Calliste", skin: "", variant: "classic" }),
     save_instance: () => { const i = { ...args.instance, id: args.instance.id || "new" + Math.random() }; db.instances = db.instances.filter((x) => x.id !== i.id).concat(i); return i; },
   };

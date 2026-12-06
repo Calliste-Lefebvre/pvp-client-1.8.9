@@ -89,6 +89,8 @@ fn merge(parent: Value, child: Value) -> Value {
 
 pub struct Resolved {
     pub json: Value,
+    /// date de sortie de la version vanilla
+    pub base_release: String,
     /// version vanilla tout en bas de la chaine (ex: 1.8.9)
     pub base_id: String,
 }
@@ -102,11 +104,12 @@ pub async fn resolve(id: &str) -> Result<Resolved> {
         chain.push(ensure_version_json(&parent).await?);
     }
     let base_id = chain.last().unwrap()["id"].as_str().unwrap_or(id).to_string();
+    let base_release = chain.last().unwrap()["releaseTime"].as_str().unwrap_or_default().to_string();
     let mut json = chain.pop().unwrap();
     while let Some(child) = chain.pop() {
         json = merge(json, child);
     }
-    Ok(Resolved { json, base_id })
+    Ok(Resolved { json, base_id, base_release })
 }
 
 // ---------- Regles (os, fonctionnalites) ----------
@@ -342,6 +345,7 @@ async fn ensure_assets(v: &Value, game_dir: &Path, progress: &Progress) -> Resul
 // ---------- Preparation complete + ligne de commande ----------
 
 pub struct Prepared {
+    pub release_time: String,
     pub java: PathBuf,
     pub args: Vec<String>,
     pub game_dir: PathBuf,
@@ -386,7 +390,7 @@ pub struct LaunchOptions<'a> {
 
 pub async fn prepare(opts: LaunchOptions<'_>, progress: &Progress) -> Result<Prepared> {
     progress("Verification des fichiers", 0, 1);
-    let Resolved { json: v, base_id } = resolve(opts.version_id).await?;
+    let Resolved { json: v, base_id, base_release } = resolve(opts.version_id).await?;
     let id = v["id"].as_str().unwrap_or(opts.version_id).to_string();
     let game_dir = opts.game_dir.clone();
     std::fs::create_dir_all(&game_dir)?;
@@ -509,7 +513,7 @@ pub async fn prepare(opts: LaunchOptions<'_>, progress: &Progress) -> Result<Pre
         args.push("--fullscreen".into());
     }
 
-    Ok(Prepared { java, args, game_dir })
+    Ok(Prepared { java, args, game_dir, release_time: base_release })
 }
 
 /// Pour les tests : un faux compte hors ligne.

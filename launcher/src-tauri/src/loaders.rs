@@ -240,9 +240,32 @@ pub async fn iris_info() -> Result<Value> {
     Ok(serde_json::json!({ "game_versions": list }))
 }
 
-async fn modrinth_version(project: &str, mc: &str) -> Result<Value> {
+/// Recherche de mods sur Modrinth (les plus telecharges d'abord).
+pub async fn search_mods(query: &str, loader: &str, mc: &str) -> Result<Value> {
+    let mut u = url::Url::parse(&format!("{MODRINTH}/search")).unwrap();
+    let facets = format!(r#"[["categories:{loader}"],["versions:{mc}"],["project_type:mod"]]"#);
+    u.query_pairs_mut()
+        .append_pair("query", query)
+        .append_pair("facets", &facets)
+        .append_pair("index", if query.trim().is_empty() { "downloads" } else { "relevance" })
+        .append_pair("limit", "40");
+    let r = net::get_json(u.as_str()).await?;
+    let hits: Vec<Value> = r["hits"]
+        .as_array()
+        .cloned()
+        .unwrap_or_default()
+        .into_iter()
+        .map(|h| serde_json::json!({
+            "id": h["project_id"], "slug": h["slug"], "title": h["title"],
+            "description": h["description"], "downloads": h["downloads"], "icon": h["icon_url"],
+        }))
+        .collect();
+    Ok(Value::Array(hits))
+}
+
+async fn modrinth_version(project: &str, mc: &str, loader: &str) -> Result<Value> {
     let mut u = url::Url::parse(&format!("{MODRINTH}/project/{project}/version")).unwrap();
-    u.query_pairs_mut().append_pair("loaders", r#"["fabric"]"#).append_pair("game_versions", &format!(r#"["{mc}"]"#));
+    u.query_pairs_mut().append_pair("loaders", &format!(r#"["{loader}"]"#)).append_pair("game_versions", &format!(r#"["{mc}"]"#));
     let list = net::get_json(u.as_str()).await?;
     let arr = list.as_array().cloned().unwrap_or_default();
     // version stable de preference
@@ -253,27 +276,39 @@ async fn modrinth_version(project: &str, mc: &str) -> Result<Value> {
         .ok_or_else(|| anyhow!("{project} n'existe pas encore pour Minecraft {mc}"))
 }
 
-/// Installe (ou met a jour, au plus une fois par jour) Sodium + Iris et leurs dependances dans mods/.
-pub async fn ensure_iris_mods(game_dir: &std::path::Path, mc: &str, progress: &Progress) -> Result<()> {
+/// Installe (ou met a jour, au plus une fois par jour) des mods Modrinth et leurs dependances dans mods/.
+pub async fn ensure_mods(game_dir: &std::path::Path, mc: &str, loader: &str, projects: &[String], progress: &Progress) -> Result<()> {
     let mods = game_dir.join("mods");
     std::fs::create_dir_all(&mods)?;
     let state_path = game_dir.join(".ember-mods.json");
     let state: Value = store::read_json::<Option<Value>>(&state_path).unwrap_or(Value::Null);
     let files_ok = state["files"].as_array().map(|f| !f.is_empty() && f.iter().all(|n| mods.join(n.as_str().unwrap_or("?")).exists())).unwrap_or(false);
     let recent = state["checked"].as_u64().map(|t| store::now().saturating_sub(t) < 86400).unwrap_or(false);
-    if files_ok && recent && state["mc"] == mc {
+    let mut wanted: Vec<String> = projects.to_vec();
+    wanted.sort();
+    wanted.dedup();
+    let same_set = state["projects"] == serde_json::json!(wanted);
+    if wanted.is_empty() && state["files"].as_array().map(|f| f.is_empty()).unwrap_or(true) {
         return Ok(());
     }
-    progress("Recherche de Sodium et Iris", 0, 1);
-    let mut queue: Vec<String> = IRIS_MODS.iter().map(|s| s.to_string()).collect();
+    if files_ok && recent && state["mc"] == mc && same_set {
+        return Ok(());
+    }
+    progress("Recherche des mods", 0, 1);
+    let mut queue: Vec<String> = wanted.clone();
     let mut done_projects = std::collections::HashSet::new();
     let mut jobs = vec![];
     let mut names = vec![];
     while let Some(project) = queue.pop() {
-        let v = match modrinth_version(&project, mc).await {
+        let v = match modrinth_version(&project, mc, loader).await {
             Ok(v) => v,
+            Err(e) if e.to_string().contains("n'existe pas") => {
+                // mod pas (encore) disponible pour cette version : on passe
+                let _ = e;
+                continue;
+            }
             Err(e) => {
-                if files_ok {
+                if files_ok && same_set {
                     return Ok(()); // hors ligne : on garde ce qui est deja installe
                 }
                 return Err(e);
@@ -297,7 +332,7 @@ pub async fn ensure_iris_mods(game_dir: &std::path::Path, mc: &str, progress: &P
             }
         }
     }
-    net::download_all(jobs, "Telechargement de Sodium et Iris", progress).await?;
+    net::download_all(jobs, "Telechargement des mods", progress).await?;
     // supprime les anciennes versions installees par le launcher
     for old in state["files"].as_array().cloned().unwrap_or_default() {
         if let Some(n) = old.as_str() {
@@ -306,6 +341,6 @@ pub async fn ensure_iris_mods(game_dir: &std::path::Path, mc: &str, progress: &P
             }
         }
     }
-    store::write_json(&state_path, &serde_json::json!({"mc": mc, "checked": store::now(), "files": names}))?;
+    store::write_json(&state_path, &serde_json::json!({"mc": mc, "checked": store::now(), "files": names, "projects": wanted}))?;
     Ok(())
 }

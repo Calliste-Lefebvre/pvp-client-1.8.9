@@ -91,6 +91,30 @@
           </div>
         </div>
         <div class="card">
+          <h3>Options du jeu</h3>
+          <p class="muted small" style="margin:0">Mises automatiquement dans chaque nouvelle installation (au premier lancement).</p>
+          <label class="check"><input type="checkbox" id="g-enabled" /> Appliquer mes réglages aux nouvelles installations</label>
+          <div class="row">
+            <label>Échelle de l'interface <select id="g-gui"><option value="0">Auto</option><option value="1">Petite</option><option value="2">Normale</option><option value="3">Grande</option><option value="4">4</option></select></label>
+            <label>Langue <select id="g-lang"><option value="1">Français</option><option value="0">Ne pas changer</option></select></label>
+          </div>
+          <label class="check"><input type="checkbox" id="g-sprint" /> Sprint en mode « toggle » (versions 1.15+, en 1.8.9 c'est le mod PvP Client)</label>
+          <label class="check"><input type="checkbox" id="g-crouch" /> Sneak en mode « toggle » (1.15+)</label>
+          <label class="check"><input type="checkbox" id="g-autojump" /> Saut automatique (1.11+)</label>
+          <label class="check"><input type="checkbox" id="g-vsync" /> VSync</label>
+          <label>Distance d'affichage : <b id="g-rd-l"></b> chunks</label>
+          <input type="range" id="g-rd" min="2" max="32" />
+          <label>FPS max : <b id="g-fps-l"></b></label>
+          <input type="range" id="g-fps" min="30" max="260" step="10" />
+          <label>FOV : <b id="g-fov-l"></b></label>
+          <input type="range" id="g-fov" min="30" max="110" />
+        </div>
+        <div class="card keys-card">
+          <div class="row-between"><h3>Mes touches</h3><div class="row"><button class="btn small" id="keys-reset">Remettre par défaut</button><button class="btn small green" id="keys-apply">Appliquer à toutes mes installations</button></div></div>
+          <p class="muted small" style="margin:0">Clique sur une touche puis appuie sur la nouvelle (clavier ou souris). Échap pour annuler. Les touches marquées d'une version n'existent qu'à partir de celle-ci.</p>
+          <div class="keys" id="keys"></div>
+        </div>
+        <div class="card">
           <h3>Launcher</h3>
           <label>Quand le jeu démarre</label>
           <select id="s-onlaunch">
