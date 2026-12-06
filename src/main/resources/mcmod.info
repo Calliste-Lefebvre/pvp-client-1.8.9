@@ -2,7 +2,7 @@
   {
     "modid": "${modid}",
     "name": "PvP Client",
-    "description": "Toggle sprint et anciennes animations PvP 1.7 pour Minecraft 1.8.9. Compatible OptiFine (a installer separement).",
+    "description": "Client PvP 1.8.9 : menu des mods (Shift droit), old animations 1.7, toggle sprint, CPS, reach, armor status, potion effects, sidebar, FOV, fullbright, low fire.",
     "version": "${version}",
     "mcversion": "${mcversion}",
     "url": "",

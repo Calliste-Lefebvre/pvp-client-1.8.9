@@ -1,16 +1,31 @@
 # PvP Client (Forge 1.8.9)
 
-Mod Forge pour Minecraft 1.8.9 :
+Mod Forge pour Minecraft 1.8.9, compatible OptiFine (à installer séparément, sa licence interdit de l'inclure).
 
-- **Toggle sprint** : appuie une fois sur `R` (modifiable dans Options > Contrôles > "PvP Client") et tu cours tout seul dès que tu avances. `[Sprint (toggle)]` s'affiche en haut à gauche.
-- **Anciennes animations 1.7** :
-  - blockhit : l'épée bouge quand tu frappes en bloquant ;
-  - le coup de bras reste visible en mangeant, en buvant et avec l'arc ;
-  - le bras frappe quand tu cliques sur un bloc en utilisant un objet (visuel seulement, rien n'est envoyé au serveur) ;
-  - l'armure devient rouge quand un joueur prend un coup.
-- **OptiFine** : compatible, mais il n'est pas inclus (sa licence l'interdit). Tu le télécharges toi-même.
+## Le menu des mods
 
-Chaque option se désactive dans `.minecraft/config/pvpclient.cfg` (à éditer jeu fermé).
+Appuie sur **Shift droit** en jeu (ou Échap > Mod Options > PvP Client > Config). Une fenêtre s'ouvre au milieu de l'écran, le jeu reste visible autour :
+
+- à gauche, la liste des mods avec un interrupteur pour chacun ;
+- à droite, les réglages du mod choisi (cases, curseurs, textes) ;
+- le bouton **Déplacer les interfaces** affiche toutes les interfaces en même temps : tu les glisses à la souris, Échap pour revenir.
+
+Les réglages sont enregistrés dans `.minecraft/config/pvpclient.json`. Dans les textes, `&` donne des couleurs (`&a` vert, `&c` rouge, `&e` jaune...).
+
+## Les mods
+
+| Mod | Ce qu'il fait |
+| --- | --- |
+| Old Animations | blockhit 1.7, manger/boire/arc 1.7, parer en cassant un bloc, bras qui frappe en parant, sneak doux, armure rouge aux coups |
+| Toggle Sprint | touche R (réglable dans Contrôles) pour courir sans tenir Ctrl, texte et position modifiables |
+| CPS | clics par seconde (gauche et droit) |
+| Reach Display | distance de ton dernier coup |
+| Armor Status | durabilité de l'armure et de l'objet en main, flèches restantes avec un arc |
+| Potion Effects | effets de potion et leur durée, sans ouvrir l'inventaire |
+| Sidebar | déplacer ou cacher le scoreboard, cacher les chiffres rouges |
+| FOV | garder le FOV dynamique au sprint sans qu'il change avec Vitesse, zoom de l'arc, FOV forcé |
+| Fullbright | luminosité au maximum |
+| Low Fire | feu plus bas (ou caché) quand tu brûles |
 
 ## Jouer avec le mod (sans rien compiler)
 
@@ -37,10 +52,11 @@ Chaque option se désactive dans `.minecraft/config/pvpclient.cfg` (à éditer j
 | Fichier | Rôle |
 | --- | --- |
 | `src/main/java/fr/pvpclient/PvPClient.java` | démarrage du mod |
-| `src/main/java/fr/pvpclient/PvPConfig.java` | options (fichier de config) |
-| `src/main/java/fr/pvpclient/features/ToggleSprint.java` | toggle sprint + affichage |
-| `src/main/java/fr/pvpclient/features/OldAnimations.java` | coup de bras pendant l'utilisation d'un objet |
-| `src/main/java/fr/pvpclient/mixin/MixinItemRenderer.java` | blockhit, manger, arc (1.7) |
-| `src/main/java/fr/pvpclient/mixin/MixinLayerArmorBase.java` | armure rouge |
+| `.../module/ModuleManager.java` | liste des mods, sauvegarde, touche Shift droit |
+| `.../module/impl/` | un fichier par mod |
+| `.../module/settings/` | types de réglages (case, curseur, texte, choix) |
+| `.../gui/GuiModMenu.java` | le menu des mods |
+| `.../gui/GuiHudEditor.java` | l'écran pour déplacer les interfaces |
+| `.../mixin/` | modifications du code de Minecraft (animations, feu, scoreboard, sneak) |
 
 Base du projet : [Forge1.8.9Template](https://github.com/nea89o/Forge1.8.9Template) (domaine public).
