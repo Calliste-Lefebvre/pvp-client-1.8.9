@@ -1,4 +1,4 @@
-# Ember Launcher & PvP Client
+# Braise Launcher & PvP Client
 
 **[English](#english) | [Français](#français)**
 
@@ -8,7 +8,7 @@ I'm trying to rebuild a Minecraft launcher the way they used to be: it opens fas
 
 This repository holds two projects:
 
-- **Ember Launcher**, a Windows launcher in [`launcher/`](launcher/), written in Rust (Tauri 2) with a plain HTML/CSS/JS interface;
+- **Braise Launcher**, a Windows launcher in [`launcher/`](launcher/), written in Rust (Tauri 2) with a plain HTML/CSS/JS interface;
 - **PvP Client**, a Forge mod for 1.8.9 (in `src/`) and 1.7.10 (in [`pvpclient-1.7.10/`](pvpclient-1.7.10/)) that the launcher can install for you.
 
 > **Status:** work in progress.
@@ -26,7 +26,7 @@ The launcher's interface is in French for now.
 
 #### Download
 
-You need to be signed in to GitHub. Open the [**Actions**](https://github.com/Calliste-Lefebvre/pvp-client-1.8.9/actions/workflows/launcher.yml) tab, choose the latest green **Launcher Windows** run, and download **EmberLauncher-Windows** at the bottom of the page. The zip contains an installer and a portable version.
+You need to be signed in to GitHub. Open the [**Actions**](https://github.com/Calliste-Lefebvre/pvp-client-1.8.9/actions/workflows/launcher.yml) tab, choose the latest green **Launcher Windows** run, and download **BraiseLauncher-Windows** at the bottom of the page. The zip contains an installer and a portable version.
 
 The app is not signed, so Windows SmartScreen may show a warning.
 
@@ -72,7 +72,7 @@ J'essaie de refaire un launcher Minecraft comme à l'ancienne : il s'ouvre vite,
 
 Ce dépôt contient deux projets :
 
-- **Ember Launcher**, un launcher Windows dans [`launcher/`](launcher/), écrit en Rust (Tauri 2), avec une interface en HTML/CSS/JS sans framework ;
+- **Braise Launcher**, un launcher Windows dans [`launcher/`](launcher/), écrit en Rust (Tauri 2), avec une interface en HTML/CSS/JS sans framework ;
 - **PvP Client**, un mod Forge pour la 1.8.9 (dans `src/`) et la 1.7.10 (dans [`pvpclient-1.7.10/`](pvpclient-1.7.10/)) que le launcher peut installer tout seul.
 
 > **État :** projet en cours.
@@ -88,7 +88,7 @@ Ce dépôt contient deux projets :
 
 #### Télécharger
 
-Il faut être connecté à GitHub. Dans l'onglet [**Actions**](https://github.com/Calliste-Lefebvre/pvp-client-1.8.9/actions/workflows/launcher.yml), ouvre le dernier **Launcher Windows** vert, puis télécharge **EmberLauncher-Windows** en bas de la page. Le zip contient un installateur et une version portable.
+Il faut être connecté à GitHub. Dans l'onglet [**Actions**](https://github.com/Calliste-Lefebvre/pvp-client-1.8.9/actions/workflows/launcher.yml), ouvre le dernier **Launcher Windows** vert, puis télécharge **BraiseLauncher-Windows** en bas de la page. Le zip contient un installateur et une version portable.
 
 L'application n'est pas signée, donc Windows SmartScreen peut afficher un avertissement.
 

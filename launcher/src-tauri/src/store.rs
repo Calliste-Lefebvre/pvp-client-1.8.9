@@ -1,17 +1,22 @@
 //! Fichiers du launcher : parametres, installations, comptes.
-//! Tout est range dans %APPDATA%\.emberlauncher (Windows).
+//! Tout est range dans %APPDATA%\.braiselauncher (Windows).
 
 use anyhow::Result;
 use serde::{de::DeserializeOwned, Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
 pub fn root() -> PathBuf {
-    if let Ok(p) = std::env::var("EMBER_HOME") {
+    if let Ok(p) = std::env::var("BRAISE_HOME") {
         return PathBuf::from(p);
     }
-    dirs::data_dir()
-        .unwrap_or_else(|| PathBuf::from("."))
-        .join(".emberlauncher")
+    let base = dirs::data_dir().unwrap_or_else(|| PathBuf::from("."));
+    let dir = base.join(".braiselauncher");
+    // Le launcher s'appelait Ember Launcher : on garde l'ancien dossier s'il existe (mondes, comptes, reglages).
+    let old = base.join(".emberlauncher");
+    if !dir.exists() && old.exists() {
+        return old;
+    }
+    dir
 }
 
 pub fn versions_dir() -> PathBuf {

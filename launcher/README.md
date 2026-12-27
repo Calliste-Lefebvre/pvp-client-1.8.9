@@ -1,4 +1,4 @@
-# Ember Launcher
+# Braise Launcher
 
 Launcher Minecraft Java pour Windows, inspiré des anciens launchers : léger (~10 Mo), rapide, sans pub.
 
@@ -10,14 +10,14 @@ Launcher Minecraft Java pour Windows, inspiré des anciens launchers : léger (~
 - **Skins** : voir ton skin, en ajouter à ta bibliothèque, en changer en un clic.
 - **Paramètres** : comptes Microsoft, mémoire, Java, résolution, et tes **options du jeu** (touches, échelle de l'interface, toggle sprint, zoom OptiFine...) mises automatiquement dans chaque nouvelle installation.
 
-Java est téléchargé tout seul (la bonne version pour chaque version du jeu). Chaque installation a son propre dossier (mondes, mods, packs de ressources) dans `%APPDATA%\.emberlauncher\instances`.
+Java est téléchargé tout seul (la bonne version pour chaque version du jeu). Chaque installation a son propre dossier (mondes, mods, packs de ressources) dans `%APPDATA%\.braiselauncher\instances`.
 
 ## Télécharger
 
-Onglet **Actions** du dépôt > workflow **Launcher Windows** > dernier build vert > **EmberLauncher-Windows** (en bas). Dans le zip :
+Onglet **Actions** du dépôt > workflow **Launcher Windows** > dernier build vert > **BraiseLauncher-Windows** (en bas). Dans le zip :
 
-- `Ember Launcher_x.y.z_x64-setup.exe` : installateur (raccourci menu Démarrer) ;
-- `EmberLauncher-portable.exe` : version sans installation.
+- `Braise Launcher_x.y.z_x64-setup.exe` : installateur (raccourci menu Démarrer) ;
+- `BraiseLauncher-portable.exe` : version sans installation.
 
 Windows SmartScreen peut afficher « Windows a protégé votre ordinateur » (l'appli n'est pas signée) : *Informations complémentaires* > *Exécuter quand même*.
 

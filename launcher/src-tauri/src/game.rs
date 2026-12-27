@@ -465,7 +465,7 @@ pub async fn prepare(opts: LaunchOptions<'_>, progress: &Progress) -> Result<Pre
     vars.insert("user_properties", "{}".into());
     vars.insert("version_type", v["type"].as_str().unwrap_or("release").into());
     vars.insert("natives_directory", natives_dir.to_string_lossy().to_string());
-    vars.insert("launcher_name", "ember-launcher".into());
+    vars.insert("launcher_name", "braise-launcher".into());
     vars.insert("launcher_version", env!("CARGO_PKG_VERSION").into());
     vars.insert("classpath", classpath.clone());
     vars.insert("classpath_separator", cp_sep().into());

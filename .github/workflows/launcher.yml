@@ -90,7 +90,7 @@ jobs:
         run: |
           $dir = Join-Path $env:RUNNER_TEMP "selftest"
           New-Item -ItemType Directory -Force $dir | Out-Null
-          $p = Start-Process -FilePath "launcher/src-tauri/target/release/ember-launcher.exe" -ArgumentList "--selftest", "`"$dir`"" -Wait -PassThru
+          $p = Start-Process -FilePath "launcher/src-tauri/target/release/braise-launcher.exe" -ArgumentList "--selftest", "`"$dir`"" -Wait -PassThru
           Get-Content (Join-Path $dir "selftest.txt")
           if ($p.ExitCode -ne 0) { exit 1 }
 
@@ -98,10 +98,10 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force out | Out-Null
-          Copy-Item "launcher/src-tauri/target/release/ember-launcher.exe" "out/EmberLauncher-portable.exe"
+          Copy-Item "launcher/src-tauri/target/release/braise-launcher.exe" "out/BraiseLauncher-portable.exe"
           Copy-Item "launcher/src-tauri/target/release/bundle/nsis/*.exe" "out/"
 
       - uses: actions/upload-artifact@v4
         with:
-          name: EmberLauncher-Windows
+          name: BraiseLauncher-Windows
           path: out/*.exe

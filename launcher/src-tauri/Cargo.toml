@@ -1,5 +1,5 @@
 [package]
-name = "ember-launcher"
+name = "braise-launcher"
 version = "1.0.0"
 description = "Launcher Minecraft Java"
 edition = "2021"

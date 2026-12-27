@@ -13,7 +13,7 @@ pub fn client() -> &'static reqwest::Client {
     static C: OnceLock<reqwest::Client> = OnceLock::new();
     C.get_or_init(|| {
         reqwest::Client::builder()
-            .user_agent(concat!("EmberLauncher/", env!("CARGO_PKG_VERSION")))
+            .user_agent(concat!("BraiseLauncher/", env!("CARGO_PKG_VERSION")))
             .connect_timeout(std::time::Duration::from_secs(15))
             .timeout(std::time::Duration::from_secs(300))
             .pool_max_idle_per_host(64)
