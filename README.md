@@ -11,7 +11,7 @@ This repository holds two projects:
 - **Kalipso Launcher**, a Windows launcher in [`launcher/`](launcher/), written in Rust (Tauri 2) with a plain HTML/CSS/JS interface;
 - **PvP Client**, a Forge mod for 1.8.9 (in `src/`) and 1.7.10 (in [`pvpclient-1.7.10/`](pvpclient-1.7.10/)) that the launcher can install for you.
 
-> **Status:** work in progress.
+> **Status:** work in progress. Built with AI-assisted coding.
 
 ### The launcher
 
@@ -75,7 +75,7 @@ Ce dépôt contient deux projets :
 - **Kalipso Launcher**, un launcher Windows dans [`launcher/`](launcher/), écrit en Rust (Tauri 2), avec une interface en HTML/CSS/JS sans framework ;
 - **PvP Client**, un mod Forge pour la 1.8.9 (dans `src/`) et la 1.7.10 (dans [`pvpclient-1.7.10/`](pvpclient-1.7.10/)) que le launcher peut installer tout seul.
 
-> **État :** projet en cours.
+> **État :** projet en cours. Développé avec l'aide de l'IA.
 
 ### Le launcher
 
