@@ -8,8 +8,8 @@ I'm trying to rebuild a Minecraft launcher the way they used to be: it opens fas
 
 This repository holds two projects:
 
-- **Ember Launcher**, a Windows launcher written in Rust (Tauri 2) with a plain HTML/CSS/JS interface;
-- **PvP Client**, a Forge 1.8.9 mod that the launcher can install for you.
+- **Ember Launcher**, a Windows launcher in [`launcher/`](launcher/), written in Rust (Tauri 2) with a plain HTML/CSS/JS interface;
+- **PvP Client**, a Forge mod for 1.8.9 (in `src/`) and 1.7.10 (in [`pvpclient-1.7.10/`](pvpclient-1.7.10/)) that the launcher can install for you.
 
 > **Status:** work in progress.
 
@@ -34,10 +34,13 @@ The app is not signed, so Windows SmartScreen may show a warning.
 
 Works with OptiFine, which is installed separately. Press **Right Shift** in game to open the menu: the list of mods is on the left, their settings on the right, and a button lets you drag every HUD element with the mouse. Settings are saved in `.minecraft/config/pvpclient.json`.
 
+The 1.7.10 version has the same mods except Old Animations, plus borderless fullscreen.
+
 | Mod | What it does |
 | --- | --- |
 | Old Animations | 1.7 blockhitting, 1.7 eating, drinking and bow animations, smooth sneaking, red armour when hit |
-| Toggle Sprint | press R to sprint without holding Ctrl |
+| Toggle Sprint | press R to sprint without holding Ctrl, G to stay crouched (toggle sneak) |
+| Chat | transparent chat background or custom opacity, press H to hide or show the chat |
 | CPS | clicks per second, left and right |
 | Reach Display | distance of your last hit |
 | Armor Status | durability of your armour and held item, arrows left with a bow |
@@ -69,8 +72,8 @@ J'essaie de refaire un launcher Minecraft comme à l'ancienne : il s'ouvre vite,
 
 Ce dépôt contient deux projets :
 
-- **Ember Launcher**, un launcher Windows écrit en Rust (Tauri 2), avec une interface en HTML/CSS/JS sans framework ;
-- **PvP Client**, un mod Forge 1.8.9 que le launcher peut installer tout seul.
+- **Ember Launcher**, un launcher Windows dans [`launcher/`](launcher/), écrit en Rust (Tauri 2), avec une interface en HTML/CSS/JS sans framework ;
+- **PvP Client**, un mod Forge pour la 1.8.9 (dans `src/`) et la 1.7.10 (dans [`pvpclient-1.7.10/`](pvpclient-1.7.10/)) que le launcher peut installer tout seul.
 
 > **État :** projet en cours.
 
@@ -93,6 +96,8 @@ L'application n'est pas signée, donc Windows SmartScreen peut afficher un avert
 
 Compatible OptiFine (à installer séparément, sa licence interdit de l'inclure).
 
+La version 1.7.10 a les mêmes mods sauf Old Animations, plus le plein écran sans bordure.
+
 #### Le menu des mods
 
 Appuie sur **Shift droit** en jeu (ou Échap > Mod Options > PvP Client > Config). Une fenêtre s'ouvre au milieu de l'écran, le jeu reste visible autour :
@@ -109,6 +114,7 @@ Les réglages sont enregistrés dans `.minecraft/config/pvpclient.json`. Dans le
 | --- | --- |
 | Old Animations | blockhit 1.7, manger/boire/arc 1.7, parer en cassant un bloc, bras qui frappe en parant, sneak doux, armure rouge aux coups |
 | Toggle Sprint | touche R pour courir sans tenir Ctrl, touche G pour rester accroupi (toggle sneak), réglables dans Contrôles, texte et position modifiables |
+| Chat | fond du chat transparent ou opacité au choix, touche H pour le cacher ou l'afficher |
 | CPS | clics par seconde (gauche et droit) |
 | Reach Display | distance de ton dernier coup |
 | Armor Status | durabilité de l'armure et de l'objet en main, flèches restantes avec un arc |

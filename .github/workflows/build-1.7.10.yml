@@ -1,0 +1,42 @@
+name: Build PvP Client 1.7.10
+on:
+  push:
+    paths:
+      - "pvpclient-1.7.10/**"
+      - ".github/workflows/build-1.7.10.yml"
+  pull_request:
+    paths:
+      - "pvpclient-1.7.10/**"
+      - ".github/workflows/build-1.7.10.yml"
+  workflow_dispatch:
+
+jobs:
+  gradle:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: pvpclient-1.7.10
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 25
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Execute Gradle build
+        run: chmod +x gradlew && ./gradlew build --stacktrace
+
+      - name: Upload built mod JAR
+        uses: actions/upload-artifact@v4
+        with:
+          name: pvpclient-1.7.10-jar
+          path: |
+            pvpclient-1.7.10/build/libs/*.jar
+            !pvpclient-1.7.10/build/libs/*-dev.jar
+            !pvpclient-1.7.10/build/libs/*-sources.jar
