@@ -758,7 +758,7 @@ function bindSettings() {
   $("#s-fullscreen").onchange = (e) => { s.fullscreen = e.target.checked; save(); };
   $("#s-onlaunch").value = s.on_launch;
   $("#s-onlaunch").onchange = (e) => { s.on_launch = e.target.value; save(); };
-  $("#about").textContent = `Braise Launcher ${state.version} · Données : ${state.root} · Projet non officiel, sans lien avec Mojang ou Microsoft.`;
+  $("#about").textContent = `Kalipso Launcher ${state.version} · Données : ${state.root} · Projet non officiel, sans lien avec Mojang ou Microsoft.`;
 }
 $("#open-root").addEventListener("click", () => invoke("open_folder", { kind: "root" }));
 
@@ -907,7 +907,7 @@ function mockInvoke(cmd, args) {
   });
   const vs = [{ id: "1.21.4", type: "release", date: "2024-12-03" }, { id: "24w46a", type: "snapshot", date: "2024-11-13" }, { id: "1.20.1", type: "release", date: "2023-06-12" }, { id: "1.8.9", type: "release", date: "2015-12-09" }, { id: "b1.7.3", type: "old_beta", date: "2011-07-08" }];
   const r = {
-    get_state: () => ({ ...db, hasPvpMod: true, pvpVersions: ["1.8.9", "1.7.10"], pvpForge: { "1.8.9": "1.8.9-11.15.1.2318-1.8.9", "1.7.10": "1.7.10-10.13.4.1614-1.7.10" }, version: "1.0.0", root: "C:\\Users\\toi\\AppData\\Roaming\\.braiselauncher" }),
+    get_state: () => ({ ...db, hasPvpMod: true, pvpVersions: ["1.8.9", "1.7.10"], pvpForge: { "1.8.9": "1.8.9-11.15.1.2318-1.8.9", "1.7.10": "1.7.10-10.13.4.1614-1.7.10" }, version: "1.0.0", root: "C:\\Users\\toi\\AppData\\Roaming\\.kalipsolauncher" }),
     list_versions: () => args.kind === "vanilla" ? { versions: vs, latest: "1.21.4" }
       : args.kind === "iris" ? { game_versions: ["1.21.4", "1.20.1"] }
       : args.kind === "optifine" ? { "1.8.9": ["OptiFine_1.8.9_HD_U_M5.jar", "OptiFine_1.8.9_HD_U_L5.jar"], "1.20.1": ["OptiFine_1.20.1_HD_U_I6.jar"] }

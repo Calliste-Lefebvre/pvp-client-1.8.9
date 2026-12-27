@@ -173,28 +173,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "braise-launcher"
-version = "1.0.0"
-dependencies = [
- "anyhow",
- "base64 0.22.1",
- "dirs 5.0.1",
- "futures",
- "hex",
- "open",
- "reqwest 0.12.28",
- "serde",
- "serde_json",
- "sha1",
- "tauri",
- "tauri-build",
- "tokio",
- "url",
- "uuid",
- "zip",
-]
-
-[[package]]
 name = "brotli"
 version = "9.1.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1910,6 +1888,28 @@ checksum = "72c22d99362c7aac7d77efab6b49c2181674b165d7e6e7c755b3432ded64bf51"
 dependencies = [
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "kalipso-launcher"
+version = "1.0.0"
+dependencies = [
+ "anyhow",
+ "base64 0.22.1",
+ "dirs 5.0.1",
+ "futures",
+ "hex",
+ "open",
+ "reqwest 0.12.28",
+ "serde",
+ "serde_json",
+ "sha1",
+ "tauri",
+ "tauri-build",
+ "tokio",
+ "url",
+ "uuid",
+ "zip",
 ]
 
 [[package]]

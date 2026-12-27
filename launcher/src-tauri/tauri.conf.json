@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Braise Launcher",
+  "productName": "Kalipso Launcher",
   "version": "1.0.0",
   "identifier": "fr.pvpclient.emberlauncher",
   "build": {
@@ -11,7 +11,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "Braise Launcher",
+        "title": "Kalipso Launcher",
         "width": 1040,
         "height": 660,
         "minWidth": 900,

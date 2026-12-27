@@ -1,20 +1,24 @@
 //! Fichiers du launcher : parametres, installations, comptes.
-//! Tout est range dans %APPDATA%\.braiselauncher (Windows).
+//! Tout est range dans %APPDATA%\.kalipsolauncher (Windows).
 
 use anyhow::Result;
 use serde::{de::DeserializeOwned, Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
 pub fn root() -> PathBuf {
-    if let Ok(p) = std::env::var("BRAISE_HOME") {
+    if let Ok(p) = std::env::var("KALIPSO_HOME") {
         return PathBuf::from(p);
     }
     let base = dirs::data_dir().unwrap_or_else(|| PathBuf::from("."));
-    let dir = base.join(".braiselauncher");
-    // Le launcher s'appelait Ember Launcher : on garde l'ancien dossier s'il existe (mondes, comptes, reglages).
-    let old = base.join(".emberlauncher");
-    if !dir.exists() && old.exists() {
-        return old;
+    let dir = base.join(".kalipsolauncher");
+    // Anciens noms du launcher : on garde le dossier existant (mondes, comptes, reglages).
+    if !dir.exists() {
+        for name in [".braiselauncher", ".emberlauncher"] {
+            let old = base.join(name);
+            if old.exists() {
+                return old;
+            }
+        }
     }
     dir
 }

@@ -1,5 +1,5 @@
 [package]
-name = "braise-launcher"
+name = "kalipso-launcher"
 version = "1.0.0"
 description = "Launcher Minecraft Java"
 edition = "2021"

@@ -607,7 +607,7 @@ async fn launch(app: AppHandle, id: String) -> CmdResult<()> {
 // ---------- Auto-test (utilise par GitHub Actions) ----------
 
 async fn selftest(dir: &str) -> anyhow::Result<String> {
-    std::env::set_var("BRAISE_HOME", dir);
+    std::env::set_var("KALIPSO_HOME", dir);
     let mut report = String::new();
     let progress: net::Progress = Arc::new(|_, _, _| {});
     let mut settings = Settings::default();
