@@ -108,7 +108,7 @@ Les réglages sont enregistrés dans `.minecraft/config/pvpclient.json`. Dans le
 | Mod | Ce qu'il fait |
 | --- | --- |
 | Old Animations | blockhit 1.7, manger/boire/arc 1.7, parer en cassant un bloc, bras qui frappe en parant, sneak doux, armure rouge aux coups |
-| Toggle Sprint | touche R (réglable dans Contrôles) pour courir sans tenir Ctrl, texte et position modifiables |
+| Toggle Sprint | touche R pour courir sans tenir Ctrl, touche G pour rester accroupi (toggle sneak), réglables dans Contrôles, texte et position modifiables |
 | CPS | clics par seconde (gauche et droit) |
 | Reach Display | distance de ton dernier coup |
 | Armor Status | durabilité de l'armure et de l'objet en main, flèches restantes avec un arc |

@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Ember Launcher</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><img src="icon.png" alt="" /><span>EMBER</span></div>
+    <nav class="tabs">
+      <button class="tab active" data-tab="play">JOUER</button>
+      <button class="tab" data-tab="installs">INSTALLATIONS</button>
+      <button class="tab" data-tab="skins">SKINS</button>
+      <button class="tab" data-tab="settings">PARAMÈTRES</button>
+    </nav>
+    <div class="account" id="account"></div>
+  </header>
+
+  <main>
+    <!-- JOUER -->
+    <section class="page active" id="page-play">
+      <div class="hero">
+        <div class="hero-text">
+          <h1 id="hero-title">Bon retour !</h1>
+          <p id="hero-sub">Choisis une installation en bas puis clique sur Jouer.</p>
+        </div>
+        <h2 class="section-title">Raccourcis</h2>
+        <div class="shortcuts" id="shortcuts"></div>
+      </div>
+    </section>
+
+    <!-- INSTALLATIONS -->
+    <section class="page" id="page-installs">
+      <div class="toolbar">
+        <input type="search" id="inst-search" placeholder="Rechercher une installation..." />
+        <label class="check"><input type="checkbox" id="f-release" checked /> Versions</label>
+        <label class="check"><input type="checkbox" id="f-snapshot" checked /> Snapshots</label>
+        <label class="check"><input type="checkbox" id="f-modded" checked /> Moddées</label>
+        <select id="inst-sort">
+          <option value="played">Dernière partie</option>
+          <option value="name">Nom</option>
+        </select>
+        <button class="btn green" id="new-inst">+ Nouvelle installation</button>
+      </div>
+      <div class="inst-list" id="inst-list"></div>
+    </section>
+
+    <!-- SKINS -->
+    <section class="page" id="page-skins">
+      <div class="skins-layout">
+        <div class="skin-current">
+          <h2 class="section-title">Skin actuel</h2>
+          <div class="skin-preview"><canvas id="skin-front" width="128" height="256"></canvas><canvas id="skin-back" width="128" height="256"></canvas></div>
+          <p class="muted" id="skin-info">Connecte-toi pour voir ton skin.</p>
+          <button class="btn" id="skin-refresh">Actualiser</button>
+        </div>
+        <div class="skin-library">
+          <div class="row-between">
+            <h2 class="section-title">Bibliothèque</h2>
+            <button class="btn green" id="skin-new">+ Nouveau skin</button>
+          </div>
+          <div class="skin-grid" id="skin-grid"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- PARAMÈTRES -->
+    <section class="page" id="page-settings">
+      <div class="settings">
+        <div class="card">
+          <h3>Comptes</h3>
+          <div id="accounts-list"></div>
+          <button class="btn" id="add-account">+ Ajouter un compte Microsoft</button>
+        </div>
+        <div class="card">
+          <h3>Java et mémoire</h3>
+          <label>Mémoire maximale : <b id="ram-label"></b></label>
+          <input type="range" id="s-ram" min="1024" max="16384" step="512" />
+          <label class="check"><input type="checkbox" id="s-java-auto" /> Java automatique (recommandé : la bonne version est téléchargée pour chaque version du jeu)</label>
+          <input type="text" id="s-java" placeholder="C:\Program Files\Java\...\bin\javaw.exe" />
+          <label>Arguments JVM</label>
+          <input type="text" id="s-jvm" />
+        </div>
+        <div class="card">
+          <h3>Jeu</h3>
+          <div class="row">
+            <label>Résolution <input type="number" id="s-width" min="640" /> x <input type="number" id="s-height" min="480" /></label>
+            <label class="check"><input type="checkbox" id="s-fullscreen" /> Plein écran</label>
+          </div>
+          <label class="check"><input type="checkbox" id="s-borderless" /> Plein écran sans bordure en 1.7 / 1.8 (jusqu'à 1.12) : tu restes en plein écran avec Alt+Tab</label>
+        </div>
+        <div class="card">
+          <h3>Options du jeu</h3>
+          <p class="muted small" style="margin:0">Mises automatiquement dans chaque nouvelle installation (au premier lancement).</p>
+          <label class="check"><input type="checkbox" id="g-enabled" /> Appliquer mes réglages aux nouvelles installations</label>
+          <div class="row">
+            <label>Échelle de l'interface <select id="g-gui"><option value="0">Auto</option><option value="1">Petite</option><option value="2">Normale</option><option value="3">Grande</option><option value="4">4</option></select></label>
+            <label>Langue <select id="g-lang"><option value="1">Français</option><option value="0">Ne pas changer</option></select></label>
+          </div>
+          <label class="check"><input type="checkbox" id="g-sprint" /> Sprint en mode « toggle » (versions 1.15+, en 1.8.9 c'est le mod PvP Client)</label>
+          <label class="check"><input type="checkbox" id="g-crouch" /> Sneak en mode « toggle » (1.15+)</label>
+          <label class="check"><input type="checkbox" id="g-autojump" /> Saut automatique (1.11+)</label>
+          <label class="check"><input type="checkbox" id="g-vsync" /> VSync</label>
+          <label>Distance d'affichage : <b id="g-rd-l"></b> chunks</label>
+          <input type="range" id="g-rd" min="2" max="32" />
+          <label>FPS max : <b id="g-fps-l"></b></label>
+          <input type="range" id="g-fps" min="30" max="260" step="10" />
+          <label>FOV : <b id="g-fov-l"></b></label>
+          <input type="range" id="g-fov" min="30" max="110" />
+        </div>
+        <div class="card keys-card">
+          <div class="row-between"><h3>Mes touches <span class="muted small">(mises dans toutes tes installations)</span></h3><div class="row"><button class="btn small" id="keys-reset">Remettre par défaut</button><button class="btn small green" id="keys-apply">Appliquer à toutes mes installations</button></div></div>
+          <label class="check"><input type="checkbox" id="g-synckeys" /> Synchroniser : remettre ces touches à chaque lancement, dans toutes les installations</label>
+          <p class="muted small" style="margin:0">Clique sur une touche puis appuie sur la nouvelle (clavier ou souris). Échap pour annuler. Les touches marquées d'une version n'existent qu'à partir de celle-ci.</p>
+          <div class="keys" id="keys"></div>
+        </div>
+        <div class="card">
+          <h3>Launcher</h3>
+          <label>Quand le jeu démarre</label>
+          <select id="s-onlaunch">
+            <option value="hide">Cacher le launcher, le réafficher à la fermeture du jeu</option>
+            <option value="keep">Garder le launcher ouvert</option>
+            <option value="close">Fermer le launcher</option>
+          </select>
+          <div class="row">
+            <button class="btn" id="open-root">Ouvrir le dossier du launcher</button>
+          </div>
+          <p class="muted small" id="about"></p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Barre du bas (style ancien launcher) -->
+  <div class="progress hidden" id="progress"><div class="bar" id="progress-bar"></div><span id="progress-text"></span></div>
+  <footer class="bottombar" id="bottombar">
+    <div class="picker" id="picker">
+      <div class="picker-current" id="picker-current"></div>
+      <div class="picker-menu hidden" id="picker-menu"></div>
+    </div>
+    <button class="play-btn" id="play-btn"><span>JOUER</span><small id="play-sub"></small></button>
+    <div class="bottom-right" id="bottom-right"></div>
+  </footer>
+
+  <!-- Fenêtres -->
+  <div class="modal-bg hidden" id="modal-bg"><div class="modal" id="modal"></div></div>
+  <div class="toasts" id="toasts"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>

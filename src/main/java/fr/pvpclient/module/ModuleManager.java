@@ -8,6 +8,7 @@ import com.google.gson.JsonParser;
 import fr.pvpclient.gui.GuiHudEditor;
 import fr.pvpclient.gui.GuiModMenu;
 import fr.pvpclient.module.impl.ArmorStatus;
+import fr.pvpclient.module.impl.ChatMod;
 import fr.pvpclient.module.impl.CpsDisplay;
 import fr.pvpclient.module.impl.FovMod;
 import fr.pvpclient.module.impl.Fullbright;
@@ -20,6 +21,7 @@ import fr.pvpclient.module.impl.ToggleSprint;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.ScaledResolution;
 import net.minecraft.client.settings.KeyBinding;
+import net.minecraftforge.client.event.GuiScreenEvent;
 import net.minecraftforge.client.event.RenderGameOverlayEvent;
 import net.minecraftforge.fml.client.registry.ClientRegistry;
 import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
@@ -55,6 +57,8 @@ public final class ModuleManager {
     public static final PotionEffects POTION_EFFECTS = new PotionEffects();
     public static final ArmorStatus ARMOR_STATUS = new ArmorStatus();
 
+    public static final ChatMod CHAT = new ChatMod();
+
     private static final List<Module> MODULES = new ArrayList<Module>();
     private static final List<HudModule> HUD_MODULES = new ArrayList<HudModule>();
 
@@ -73,6 +77,7 @@ public final class ModuleManager {
         register(FOV);
         register(FULLBRIGHT);
         register(LOW_FIRE);
+        register(CHAT);
     }
 
     /** Instance utilisee seulement pour recevoir les evenements de Forge. */
@@ -99,6 +104,7 @@ public final class ModuleManager {
         load();
         ClientRegistry.registerKeyBinding(MENU_KEY);
         TOGGLE_SPRINT.registerKeys();
+        CHAT.registerKeys();
         for (Module module : MODULES) {
             if (module.isEnabled()) {
                 module.onEnable();
@@ -171,6 +177,9 @@ public final class ModuleManager {
                 }
             }
         }
+        if (event.phase == TickEvent.Phase.END) {
+            POTION_EFFECTS.fixInventory(mc.currentScreen);
+        }
         for (Module module : MODULES) {
             if (event.phase == TickEvent.Phase.START) {
                 module.onTick();
@@ -178,6 +187,23 @@ public final class ModuleManager {
                 module.onTickEnd();
             }
         }
+    }
+
+    @SubscribeEvent
+    public void onRenderTick(TickEvent.RenderTickEvent event) {
+        if (event.phase == TickEvent.Phase.START) {
+            POTION_EFFECTS.fixInventory(Minecraft.getMinecraft().currentScreen);
+        }
+    }
+
+    @SubscribeEvent
+    public void onInitGui(GuiScreenEvent.InitGuiEvent.Post event) {
+        POTION_EFFECTS.fixInventory(event.gui);
+    }
+
+    @SubscribeEvent
+    public void onRenderChat(RenderGameOverlayEvent.Chat event) {
+        CHAT.onRenderChat(event);
     }
 
     @SubscribeEvent
